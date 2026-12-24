@@ -271,6 +271,9 @@ input.sw:checked{background:var(--river)}input.sw:checked::after{inset-inline-st
 .sp-by{display:flex;align-items:center;justify-content:center;gap:10px}
 .sp-wa{width:38px;height:38px;border-radius:50%;background:#25D366;color:#fff;display:grid;place-items:center;text-decoration:none;box-shadow:0 4px 12px rgba(0,0,0,.3)}
 .sp-wa .i{width:22px;height:22px}
+
+.paybox{background:var(--paper);border:2px dashed var(--river);border-radius:14px;padding:12px;margin:8px 0;display:grid;gap:6px}
+.paynum{font-weight:800;font-size:1.25rem;letter-spacing:.06em;text-align:start;user-select:all;word-break:break-all}
 </style>
 </head>
 <body>
@@ -379,8 +382,8 @@ const DEFAULT_PERMS=[
  {role_key:'restaurant',role_label:'مدير مطعم',can_directory:true,can_customer:false,can_restaurants_mgmt:true,can_customers_mgmt:false,can_drivers_mgmt:false,can_delivery:false,can_settings:false,can_delete:false,can_audit:false},
  {role_key:'driver',role_label:'عامل توصيل',can_directory:true,can_customer:false,can_restaurants_mgmt:false,can_customers_mgmt:false,can_drivers_mgmt:false,can_delivery:true,can_settings:false,can_delete:false,can_audit:false},
  {role_key:'customer',role_label:'الزبون',can_directory:true,can_customer:true,can_restaurants_mgmt:false,can_customers_mgmt:false,can_drivers_mgmt:false,can_delivery:false,can_settings:false,can_delete:false,can_audit:false}];
-const NEWDEF={admin:{can_manage_menu:true,can_offers:true,can_set_fee:true,can_edit_info:true,can_assign_driver:true,can_delete_orders:true,can_export:true,can_cancel_order:true,can_set_avail:true},
- restaurant:{can_manage_menu:true,can_offers:true,can_set_fee:true,can_edit_info:true,can_assign_driver:true,can_delete_orders:true,can_export:true,can_cancel_order:true,can_set_avail:true},
+const NEWDEF={admin:{can_manage_menu:true,can_offers:true,can_set_fee:true,can_edit_info:true,can_assign_driver:true,can_delete_orders:true,can_export:true,can_cancel_order:true,can_set_avail:true,can_set_payment:true},
+ restaurant:{can_set_payment:true,can_manage_menu:true,can_offers:true,can_set_fee:true,can_edit_info:true,can_assign_driver:true,can_delete_orders:true,can_export:true,can_cancel_order:true,can_set_avail:true},
  driver:{can_manage_menu:false,can_offers:false,can_set_fee:false,can_edit_info:false,can_assign_driver:false,can_delete_orders:false,can_export:true,can_cancel_order:false,can_set_avail:true},
  customer:{can_manage_menu:false,can_offers:false,can_set_fee:false,can_edit_info:false,can_assign_driver:false,can_delete_orders:false,can_export:true,can_cancel_order:true,can_set_avail:false}};
 DEFAULT_PERMS.forEach(p=>Object.assign(p,NEWDEF[p.role_key]));
@@ -391,6 +394,7 @@ const PERM_GROUPS=[
   ['can_set_fee','تغيير أجرة التوصيل','تعديل أجرة التوصيل لزبائن محله'],
   ['can_edit_info','تعديل بيانات المحل','الاسم والشعار والأيقونة واللون وساعات العمل والوصف'],
   ['can_assign_driver','تعيين كابتن التوصيل','تحويل الطلبات إلى كابتن متاح'],
+  ['can_set_payment','إعدادات الدفع المباشر','إضافة أرقام الحسابات والمحافظ التي يحوّل الزبائن إليها'],
   ['can_delete_orders','حذف الطلبات المنتهية','حذف الطلبات المسلّمة أو الملغاة من سجل المحل'],
   ['can_export','تصدير البيانات','PDF وWord وExcel لطلباته وقائمته']]},
  {role:'driver',title:'عامل التوصيل',ic:'bike',note:'يرى الطلبات المحوّلة إليه فقط.',items:[
@@ -496,6 +500,7 @@ const ORDER_SEL_LITE='*, restaurants(name, phone), drivers(name, phone)';
 async function selOrders(q){let r=await q(ORDER_SEL);if(r.error)r=await q(ORDER_SEL_LITE);return r}
 const BASE='id,name,phone,address,username,commission_rate,is_open';
 const REST_SELS=[
+ [BASE+',shop_type,delivery_fee,logo_url,owner_name,owner_phone,description,opening_hours,account_status,brand_color,brand_icon,pay_methods',{type:1,fee:1,logo:1,owner:1,acct:1,brand:1,pay:1}],
  [BASE+',shop_type,delivery_fee,logo_url,owner_name,owner_phone,description,opening_hours,account_status,brand_color,brand_icon',{type:1,fee:1,logo:1,owner:1,acct:1,brand:1}],
  [BASE+',shop_type,delivery_fee,logo_url,owner_name,owner_phone,description,opening_hours,account_status',{type:1,fee:1,logo:1,owner:1,acct:1}],
  [BASE+',shop_type,delivery_fee,logo_url',{type:1,fee:1,logo:1}],[BASE+',shop_type',{type:1}],[BASE,{}]];
@@ -689,8 +694,8 @@ function openCart(){
   if(!cartCount())return toast('السلة فارغة');
   const r=S.rests.find(x=>x.id===cart.restId);if(!r){cart={restId:null,lines:{}};save('zab_cart',cart);renderNav();return toast('هذا المحل لم يعد متاحاً',true)}
   ui.cartOpen=true;
-  const fee=feeOf(r),sub=cartTotal(),info=load('zab_cust',{}),pickup=cart.mode==='pickup';
-  const keep=['coName','coPhone','coAddr','coNotes'].reduce((o,k)=>(o[k]=$('#'+k)?.value,o),{});
+  const fee=feeOf(r),sub=cartTotal(),info=load('zab_cust',{}),pickup=cart.mode==='pickup',PM=methodsOf(r),payIdx=(typeof cart.pay==='number'&&PM[cart.pay])?cart.pay:-1,payAmt=pickup?sub:sub+fee;
+  const keep=['coName','coPhone','coAddr','coNotes','coRef'].reduce((o,k)=>(o[k]=$('#'+k)?.value,o),{});
   openSheet(`<div class="row" style="margin-bottom:10px"><h3 class="h2" style="margin:0">${I('cart')}سلتك من ${esc(r.name)}</h3><button class="btn g sm" data-act="closeSheet" aria-label="إغلاق">${I('x','sm')}</button></div>
   ${r.is_open?'':`<div class="warn">المحل مغلق الآن.</div>`}
   <div>${Object.entries(cart.lines).map(([id,l])=>`<div class="row" style="padding:7px 0;border-bottom:1.5px dashed var(--line)"><div style="flex:1;min-width:120px"><div class="title">${esc(l.t)}</div><div class="mut">${money(l.p*l.q)}</div></div>
@@ -702,9 +707,12 @@ function openCart(){
    <div><label for="coPhone">رقم الهاتف *</label><input id="coPhone" type="tel" inputmode="tel" placeholder="07701234567" maxlength="14" value="${esc(keep.coPhone??session.phone??info.phone??'')}" autocomplete="tel"></div>
    ${pickup?'':`<div class="full"><label for="coAddr">العنوان وأقرب نقطة دالة *</label><input id="coAddr" value="${esc(keep.coAddr??info.address??session.address??'')}" autocomplete="street-address"></div>`}
    <div class="full"><label for="coNotes">ملاحظات للمحل</label><input id="coNotes" placeholder="مثلاً: بدون بصل" value="${esc(keep.coNotes??'')}"></div></div>
+  ${PM.length?`<div class="otype" style="grid-template-columns:1fr;margin:0 0 6px"><label style="font-weight:700">طريقة الدفع</label></div><div class="otype" style="margin-top:0"><button type="button" class="${payIdx<0?'on':''}" data-act="setPay" data-i="-1"><b>${I('money','sm')}نقداً</b><small>عند الاستلام</small></button>${PM.map((m,i)=>`<button type="button" class="${payIdx===i?'on':''}" data-act="setPay" data-i="${i}"><b>${esc(m.t)}</b><small>تحويل مباشر</small></button>`).join('')}</div>
+   ${payIdx>=0?`<div class="paybox"><div class="mut">حوّل مبلغ <b style="color:var(--pom)">${money(payAmt)}</b> إلى:</div><div class="paynum" dir="ltr">${esc(fmtNum(PM[payIdx].n))}</div>${PM[payIdx].h?`<div class="mut">باسم: <b>${esc(PM[payIdx].h)}</b></div>`:''}<button type="button" class="btn g sm" data-act="copyText" data-t="${esc(PM[payIdx].n)}">${I('copy','sm')}نسخ الرقم</button>
+   <div style="margin-top:10px"><label for="coRef">رقم العملية أو آخر 4 أرقام من التحويل *</label><input id="coRef" dir="ltr" value="${esc(keep.coRef??'')}" autocomplete="off"></div><div class="mut">يتأكد المحل من وصول المبلغ قبل تجهيز طلبك.</div></div>`:''}`:''}
   <div class="items"><div class="line"><span>المجموع</span><span>${money(sub)}</span></div>${pickup?'':`<div class="line"><span>أجرة التوصيل</span><span>${money(fee)}</span></div>`}<div class="line t"><span>الإجمالي ${pickup?'(استلام من المحل)':''}</span><span style="color:var(--pom)">${money(pickup?sub:sub+fee)}</span></div></div>
   <button class="btn pom block" id="coBtn" data-act="submitOrder" ${r.is_open?'':'disabled'}>إرسال الطلب</button>
-  <div class="mut" style="text-align:center;margin-top:8px">الدفع نقداً عند الاستلام</div>`);
+  <div class="mut" style="text-align:center;margin-top:8px">${payIdx>=0?'الدفع بالتحويل، يظهر طلبك للمحل مع رقم العملية':'الدفع نقداً عند الاستلام'}</div>`);
 }
 async function validateCart(){
   const ids=Object.keys(cart.lines);
@@ -717,9 +725,10 @@ async function validateCart(){
 }
 async function submitOrder(btn){
   const g=id=>$(id).value.trim();
-  const pickup=cart.mode==='pickup';const customer_name=g('#coName'),customer_phone=normPhone(g('#coPhone')),customer_address=pickup?PICKUP_ADDR:g('#coAddr'),notes=g('#coNotes');
+  const pickup=cart.mode==='pickup';const rr=S.rests.find(x=>x.id===cart.restId),PMs=methodsOf(rr),pidx=(typeof cart.pay==='number'&&PMs[cart.pay])?cart.pay:-1,payMethod=pidx>=0?PMs[pidx].t:'cash',payRef=pidx>=0?($('#coRef')?.value||'').trim():'';const customer_name=g('#coName'),customer_phone=normPhone(g('#coPhone')),customer_address=pickup?PICKUP_ADDR:g('#coAddr'),notes=g('#coNotes');
   if(!customer_name||!customer_phone||!customer_address)return toast('أكمل الاسم والهاتف والعنوان',true);
   if(!validPhone(customer_phone))return toast('رقم الهاتف يجب أن يبدأ بـ 077 أو 078 ويتكون من 11 رقماً',true);
+  if(pidx>=0&&payRef.length<3)return toast('اكتب رقم العملية أو آخر 4 أرقام من التحويل',true);
   if(!pickup&&!validAddr(customer_address))return toast('العنوان قصير، اكتب 5 أحرف على الأقل (المنطقة وأقرب نقطة دالة)',true);
   const r=S.rests.find(x=>x.id===cart.restId);if(!r||!r.is_open)return toast('المحل مغلق حالياً',true);
   btn.disabled=true;btn.textContent='جارٍ الإرسال...';
@@ -727,9 +736,9 @@ async function submitOrder(btn){
     const changed=await validateCart();
     if(changed.length){save('zab_cart',cart);if(!cartCount()){cart={restId:null,lines:{}};save('zab_cart',cart);closeSheet();render()}else openCart();return toast('تحديث على السلة: '+changed.join('، ')+'. راجع الطلب ثم أرسله.',true)}
     const delivery_fee=pickup?0:feeOf(r);
-    const payload={restaurant_id:cart.restId,status:'pending',delivery_fee,customer_name,customer_phone,customer_address,notes,estimated_minutes:pickup?20:35,order_type:pickup?'pickup':'delivery'};
+    const payload={restaurant_id:cart.restId,status:'pending',delivery_fee,customer_name,customer_phone,customer_address,notes,estimated_minutes:pickup?20:35,order_type:pickup?'pickup':'delivery',payment_method:payMethod,payment_status:pidx>=0?'claimed':'none',payment_ref:pidx>=0?payRef:null};
     let ins=await db.from('orders').insert(payload).select().single();
-    if(ins.error&&/order_type/.test(ins.error.message||'')){delete payload.order_type;ins=await db.from('orders').insert(payload).select().single()}
+    if(ins.error&&/order_type|payment_/.test(ins.error.message||'')){delete payload.order_type;delete payload.payment_method;delete payload.payment_status;delete payload.payment_ref;if(pidx>=0)payload.notes=('[دفع '+payMethod+'، العملية: '+payRef+'] '+(payload.notes||'')).trim();ins=await db.from('orders').insert(payload).select().single()}
     const {data:order,error}=ins;
     if(error)throw error;
     const rows=Object.entries(cart.lines).map(([menu_item_id,l])=>({order_id:order.id,menu_item_id,quantity:l.q}));
@@ -765,6 +774,7 @@ function orderCard(o,mode){
       if(!isPickup(o))acts+=`<button class="btn g sm" data-act="assignOpen" data-id="${o.id}">${I('bike','sm')}${o.drivers?.name?esc(o.drivers.name):'تعيين كابتن'}</button>
       <input type="number" min="5" class="qin" id="eta-${o.id}" value="${o.estimated_minutes||35}" aria-label="الدقائق"><button class="btn a sm" data-act="eta" data-id="${o.id}">${I('clock','sm')}تحديث الوقت</button>`}
     if(STATUS_MSG[o.status]&&o.customer_phone)acts+=`<a class="btn wa sm" target="_blank" rel="noopener" href="${waLink(o.customer_phone,'زاب دلفري، طلب #'+shortId(o.id)+': '+(isPickup(o)&&o.status==='ready'?'طلبك جاهز، تفضل بالاستلام من المحل.':STATUS_MSG[o.status]))}">${I('chat','sm')}أخبر الزبون</a>`;
+    if(o.payment_status==='claimed')acts+=`<button class="btn" data-act="payConfirm" data-id="${o.id}" data-s="confirmed">${I('check','sm')}تأكيد وصول المبلغ</button><button class="btn d sm" data-act="payConfirm" data-id="${o.id}" data-s="rejected">لم يصل</button>`;
     acts+=`<button class="btn g sm" data-act="printOrder" data-id="${o.id}">${I('print','sm')}طباعة</button>`;
     acts+=phoneBtns(o.customer_phone,'الزبون')+phoneBtns(o.drivers?.phone,'الكابتن');
     if(isDone(o)||isAdmin())acts+=`<button class="btn d sm" data-act="delOrder" data-id="${o.id}" aria-label="حذف الطلب">${I('trash','sm')}حذف</button>`;
@@ -779,10 +789,10 @@ function orderCard(o,mode){
     acts+=phoneBtns(o.restaurants?.phone,'المحل')+phoneBtns(o.drivers?.phone,'الكابتن');
     if(isDone(o))acts+=`<button class="btn g sm" data-act="hideMyOrder" data-id="${o.id}">${I('trash','sm')}إزالة من قائمتي</button>`;
   }
-  return `<div class="ocard ${ui.newIds.has(o.id)?'new':''}"><div class="row"><div class="title">${esc(o.restaurants?.name||'محل')} <span class="mut">#${shortId(o.id)}</span> ${typeBadge(o)}</div><span class="price">${money(totalOf(o))}</span></div>
+  return `<div class="ocard ${ui.newIds.has(o.id)?'new':''}"><div class="row"><div class="title">${esc(o.restaurants?.name||'محل')} <span class="mut">#${shortId(o.id)}</span> ${typeBadge(o)} ${payBadge(o)}</div><span class="price">${money(totalOf(o))}</span></div>
    ${timeline(o.status,isPickup(o))}${!['delivered','cancelled'].includes(o.status)?`<div class="mut" style="text-align:center">الوقت المتوقع ${o.estimated_minutes||35} دقيقة</div>`:''}${itemsList(o)}
    <div class="mut">${esc(o.customer_name||'-')}، ${esc(o.customer_phone||'')}<br>${I('pin','sm')} ${esc(o.customer_address||'-')}${o.notes?`<br>ملاحظة: ${esc(o.notes)}`:''}</div>
-   <div class="mut">${isPickup(o)?'':`الكابتن: ${esc(o.drivers?.name||'لم يُعيَّن بعد')}، `}${fmtDate(o.created_at)}</div>
+   ${payLine(o)}<div class="mut">${isPickup(o)?'':`الكابتن: ${esc(o.drivers?.name||'لم يُعيَّن بعد')}، `}${fmtDate(o.created_at)}</div>
    ${acts?`<div class="acts">${acts}</div>`:''}</div>`;
 }
 
@@ -935,7 +945,8 @@ async function viewPanel(){
   }else{
     body.innerHTML=`<div class="card"><div class="row"><div class="title">بيانات المحل</div><button class="btn a" data-act="restForm" data-id="${r.id}" data-owner="${isAdmin()?'':'1'}">${I('edit','sm')}تعديل كل البيانات</button></div>
      <div class="mut" style="margin-top:8px">النوع: ${esc(r.shop_type||'مطعم')}<br>الهاتف: ${esc(r.phone||'-')}<br>العنوان: ${esc(r.address||'-')}<br>ساعات العمل: ${esc(r.opening_hours||'-')}<br>الوصف: ${esc(r.description||'-')}</div></div>
-     ${S.cols.fee?`<div class="card"><label for="quickFee">أجرة التوصيل لزبائن محلك (د.ع)</label><div class="row" style="flex-wrap:nowrap"><input id="quickFee" type="number" min="0" value="${feeOf(r)}"><button class="btn" data-act="saveFee" data-id="${r.id}">حفظ</button></div></div>`:''}`;
+     ${S.cols.fee?`<div class="card"><label for="quickFee">أجرة التوصيل لزبائن محلك (د.ع)</label><div class="row" style="flex-wrap:nowrap"><input id="quickFee" type="number" min="0" value="${feeOf(r)}"><button class="btn" data-act="saveFee" data-id="${r.id}">حفظ</button></div></div>`:''}
+   ${payCard(r)}`;
   }
 }
 function menuForm(id){
@@ -1255,7 +1266,7 @@ function ringNow(text){
 function checkAlerts(){
   if(!bellOn())return;
   const seen=new Set(load(seenKey(),[]));let cur=[];
-  if(isOwner())cur=S.orders.filter(o=>o.status==='pending').map(o=>({id:'o'+o.id,orderId:o.id,kind:'order',text:`طلب جديد #${shortId(o.id)} (${isPickup(o)?'استلام من المحل':'توصيل'}) من ${o.customer_name||'زبون'}، ${money(totalOf(o))}`}));
+  if(isOwner())cur=S.orders.filter(o=>o.status==='pending').map(o=>({id:'o'+o.id,orderId:o.id,kind:'order',text:`طلب جديد #${shortId(o.id)} (${isPickup(o)?'استلام من المحل':'توصيل'}${o.payment_method&&o.payment_method!=='cash'?'، دفع '+o.payment_method:''}) من ${o.customer_name||'زبون'}، ${money(totalOf(o))}`}));
   else if(session.role==='driver')cur=S.orders.filter(o=>o.driver_id===session.userId&&['preparing','ready'].includes(o.status)).map(o=>({id:'d'+o.id,orderId:o.id,kind:'assigned',text:`طلب محوّل إليك #${shortId(o.id)} من ${o.restaurants?.name||'محل'}`}));
   else if(isAdmin())cur=[...S.rests.filter(r=>acctOf(r)==='pending').map(r=>({id:'a'+r.id,kind:'acct',text:'طلب حساب مطعم جديد: '+r.name})),...S.drivers.filter(d=>acctOf(d)==='pending').map(d=>({id:'a'+d.id,kind:'acct',text:'طلب حساب كابتن جديد: '+d.name}))];
   S.alerts.forEach(a=>{if(['order','acct'].includes(a.kind)&&!cur.some(c=>c.id===a.id))a.read=true});
@@ -1377,6 +1388,45 @@ function drawOrdList(){
 }
 const ordSearchHtml=()=>`<label class="search ordq" for="ordQ">${I('search')}<input id="ordQ" data-inp="ordQ" placeholder="ابحث باسم الزبون أو هاتفه أو اسم الطلب" value="${esc(ui.ordQ||'')}" autocomplete="off"></label><div id="ordList"></div>`;
 
+
+/* ===== الدفع المباشر (تحويل إلى حساب المحل) ===== */
+const PAY_TYPES=['ماستر كارد','زين كاش','آسيا حوالة','كي كارد (Qi Card)','FIB المصرف الأول','تحويل مصرفي','أخرى'];
+const methodsOf=r=>Array.isArray(r?.pay_methods)?r.pay_methods.filter(m=>m&&m.n):[];
+const fmtNum=n=>{const d=String(n||'').replace(/\s/g,'');return /^\d{16}$/.test(d)?d.replace(/(\d{4})(?=\d)/g,'$1 '):d};
+const payBadge=o=>{
+  if(!o.payment_method||o.payment_method==='cash')return '';
+  const st={claimed:['b-amb','بانتظار تأكيد المحل'],confirmed:['b-ok','تم استلام المبلغ'],rejected:['b-err','الدفع مرفوض']}[o.payment_status]||['b-blue',''];
+  return `<span class="badge b-blue">${I('money','sm')}${esc(o.payment_method)}</span>${st[1]?` <span class="badge ${st[0]}">${st[1]}</span>`:''}`};
+const payLine=o=>(o.payment_method&&o.payment_method!=='cash')?`<div class="mut">الدفع: ${esc(o.payment_method)}${o.payment_ref?'، رقم العملية: <b dir="ltr">'+esc(o.payment_ref)+'</b>':''}</div>`:'';
+function payCard(r){
+  const L=methodsOf(r);
+  return `<div class="card"><div class="row"><div class="title">${I('money','sm')} الدفع المباشر</div><button class="btn g sm" data-act="payForm" data-id="${r.id}">${L.length?'تعديل':'إضافة'}</button></div>
+  ${L.length?L.map(m=>`<div class="drv"><div><div class="title">${esc(m.t)}</div><div class="mut" dir="ltr" style="text-align:start">${esc(fmtNum(m.n))}${m.h?' · '+esc(m.h):''}</div></div></div>`).join(''):`<p class="mut" style="margin:6px 0 0">لم تضف طرق دفع بعد، فالزبائن يدفعون نقداً فقط.</p>`}</div>`;
+}
+function payForm(id){
+  const r=S.rests.find(x=>x.id===id);if(!r)return;const L=methodsOf(r);
+  openSheet(`<div class="row" style="margin-bottom:8px"><h3 class="h2" style="margin:0">${I('money')}طرق الدفع المباشر</h3><button class="btn g sm" data-act="closeSheet" aria-label="إغلاق">${I('x','sm')}</button></div>
+  <div class="warn">اكتب رقم المحفظة أو الحساب المخصص لاستلام التحويل فقط. لا تكتب أبداً رمز CVV أو تاريخ انتهاء البطاقة أو رقمها السري. هذه الأرقام يراها الزبون عند اختياره الدفع المباشر.</div>
+  ${[0,1,2].map(i=>{const m=L[i]||{};return `<div class="card" style="margin:10px 0"><div class="fgrid">
+   <div><label for="pt${i}">الطريقة ${i+1}</label><select id="pt${i}"><option value="">بدون</option>${PAY_TYPES.map(t=>`<option ${m.t===t?'selected':''}>${t}</option>`).join('')}</select></div>
+   <div><label for="pn${i}">الرقم</label><input id="pn${i}" inputmode="numeric" dir="ltr" value="${esc(m.n||'')}" autocomplete="off"></div>
+   <div class="full"><label for="ph${i}">اسم صاحب الحساب</label><input id="ph${i}" value="${esc(m.h||'')}"></div></div></div>`}).join('')}
+  <button class="btn pom block" data-act="savePay" data-id="${id}">حفظ طرق الدفع</button>`);
+}
+async function savePay(id){
+  const arr=[];for(let i=0;i<3;i++){const t=$('#pt'+i).value,n=$('#pn'+i).value.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim(),h=$('#ph'+i).value.trim();
+    if(!t&&!n)continue;if(!t||n.replace(/\D/g,'').length<6)return toast('الطريقة '+(i+1)+': اختر النوع واكتب رقماً صحيحاً (6 أرقام على الأقل)',true);arr.push({t,n,h})}
+  const {error}=await db.from('restaurants').update({pay_methods:arr}).eq('id',id);
+  if(error)return toast('تعذر الحفظ: '+error.message+(/pay_methods|column/.test(error.message)?' — شغّل setup-v18.sql في Supabase':''),true);
+  const r=S.rests.find(x=>x.id===id);if(r)r.pay_methods=arr;logAudit('تعديل طرق الدفع','restaurant',id,arr.map(m=>m.t).join('، '));closeSheet();toast('تم حفظ طرق الدفع');render();
+}
+function setPay(i){cart.pay=i;save('zab_cart',cart);openCart()}
+async function payConfirm(id,st){
+  const {error}=await db.from('orders').update({payment_status:st}).eq('id',id);if(error)return toast('خطأ: '+error.message,true);
+  const o=S.orders.find(x=>x.id===id);if(o)o.payment_status=st;logAudit(st==='confirmed'?'تأكيد الدفع':'رفض الدفع','order',id,'');toast(st==='confirmed'?'تم تأكيد وصول المبلغ':'تم رفض الدفع');render();
+}
+function copyText(t){try{navigator.clipboard.writeText(t).then(()=>toast('تم النسخ'),()=>toast(t))}catch{toast(t)}}
+
 /* ===== حذف الطلبات ===== */
 const isDone=o=>['delivered','cancelled'].includes(o.status);
 async function delOrder(id){
@@ -1401,8 +1451,8 @@ function hideMyOrder(id){
 
 /* ===== التصدير: PDF و Word و Excel ===== */
 const stLbl=o=>STATUS[o.status]||o.status;
-const ordRows=L=>L.map(o=>[shortId(o.id),fmtDate(o.created_at),o.restaurants?.name||'',o.customer_name||'',o.customer_phone||'',o.customer_address||'',itemsOf(o).map(x=>x.quantity+'× '+(x.menu_items?.title||'')).join('، '),stLbl(o),o.drivers?.name||'',Number(o.delivery_fee||0),Number(totalOf(o)),isPickup(o)?'استلام من المحل':'توصيل']);
-const ORD_H=['الرقم','التاريخ','المحل','الزبون','الهاتف','العنوان','الأصناف','الحالة','الكابتن','أجرة التوصيل','الإجمالي','النوع'];
+const ordRows=L=>L.map(o=>[shortId(o.id),fmtDate(o.created_at),o.restaurants?.name||'',o.customer_name||'',o.customer_phone||'',o.customer_address||'',itemsOf(o).map(x=>x.quantity+'× '+(x.menu_items?.title||'')).join('، '),stLbl(o),o.drivers?.name||'',Number(o.delivery_fee||0),Number(totalOf(o)),isPickup(o)?'استلام من المحل':'توصيل',(o.payment_method&&o.payment_method!=='cash')?o.payment_method:'نقداً',({claimed:'بانتظار التأكيد',confirmed:'مؤكد',rejected:'مرفوض'})[o.payment_status]||'',o.payment_ref||'']);
+const ORD_H=['الرقم','التاريخ','المحل','الزبون','الهاتف','العنوان','الأصناف','الحالة','الكابتن','أجرة التوصيل','الإجمالي','النوع','الدفع','حالة الدفع','رقم العملية'];
 function datasetFor(key){
   const D=(title,headers,rows,sum=[])=>({title,headers,rows,sum});
   switch(key){
@@ -1488,14 +1538,14 @@ const ACT={
   signType:d=>{ui.signType=d.k;viewSignup()},doSignup:(d,b)=>doSignup(b),
   acctForm,saveAcct:(d,b)=>saveAcct(b),acctSet:d=>acctSet(d.k,d.id,d.s),acctPass:d=>acctPass(d.k,d.id),saveAcctPass:d=>saveAcctPass(d.k,d.id),acctDel:d=>acctDel(d.k,d.id),
   exportOpen:d=>exportOpen(d.k),exportDo:d=>exportDo(d.k,d.f),delOrder:d=>delOrder(d.id),clearDone:d=>clearDone(d.k),hideMyOrder:d=>hideMyOrder(d.id),
-  goBack,setMode:d=>setMode(d.m),openBell,bellSound,bellPerm,bellClear,bellGo:d=>bellGo(d.k),setAvail:d=>setAvail(d.v==='1'),assignOpen:d=>assignOpen(d.id),assignTo:d=>assignTo(d.id,d.d),printOrder:d=>printOrder(d.id),
+  payForm:d=>payForm(d.id),savePay:d=>savePay(d.id),setPay:d=>setPay(Number(d.i)),payConfirm:d=>payConfirm(d.id,d.s),copyText:d=>copyText(d.t),goBack,setMode:d=>setMode(d.m),openBell,bellSound,bellPerm,bellClear,bellGo:d=>bellGo(d.k),setAvail:d=>setAvail(d.v==='1'),assignOpen:d=>assignOpen(d.id),assignTo:d=>assignTo(d.id,d.d),printOrder:d=>printOrder(d.id),
   offerForm:d=>offerForm(d.id),offerPreset:d=>offerPreset(Number(d.h)),saveOffer:d=>saveOffer(d.id),endOffer:d=>endOffer(d.id),dupItem:d=>dupItem(d.id),pick:(d,b)=>pick(b),
   drvTab:d=>{ui.drvTab=d.k;render()},saveAdminProfile,openAdmins,admOpen,admAdd,admRemove:d=>admRemove(d.u)
 };
 const deny=()=>toast('هذا الإجراء غير مسموح لحسابك. تواصل مع الإدارة',true);
 const GATE={menuForm:'can_manage_menu',saveMenu:'can_manage_menu',delMenu:'can_manage_menu',toggleAvail:'can_manage_menu',dupItem:'can_manage_menu',
  offerForm:'can_offers',saveOffer:'can_offers',endOffer:'can_offers',saveFee:'can_set_fee',assignOpen:'can_assign_driver',assignTo:'can_assign_driver',
- delOrder:'can_delete_orders',exportOpen:'can_export',exportDo:'can_export',setAvail:'can_set_avail'};
+ delOrder:'can_delete_orders',payForm:'can_set_payment',savePay:'can_set_payment',exportOpen:'can_export',exportDo:'can_export',setAvail:'can_set_avail'};
 Object.keys(GATE).forEach(k=>{const f=ACT[k];ACT[k]=(d,b)=>can(GATE[k])?f(d,b):deny()});
 {const f=ACT.clearDone;ACT.clearDone=(d,b)=>(isAdmin()||can('can_delete_orders'))?f(d,b):deny()}
 {const f=ACT.restForm;ACT.restForm=(d,b)=>(d.owner==='1'&&!can('can_edit_info'))?deny():f(d,b)}
