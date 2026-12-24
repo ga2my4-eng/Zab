@@ -246,6 +246,13 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--river)}
 .xsheet-b{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
 .xsheet-b .btn{justify-content:center;padding:16px 10px;font-size:1rem}
 .btn.x{background:var(--soft);color:var(--ink)}
+
+.perm-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line);cursor:pointer}
+.perm-row:first-of-type{border-top:0}
+.perm-row span{display:grid;gap:2px;min-width:0}.perm-row small{font-size:.82rem;line-height:1.5}
+input.sw{appearance:none;-webkit-appearance:none;flex-shrink:0;width:48px;height:28px;border-radius:99px;background:var(--line);position:relative;cursor:pointer;transition:background .2s;border:0;padding:0}
+input.sw::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:inset-inline-start .2s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+input.sw:checked{background:var(--river)}input.sw:checked::after{inset-inline-start:23px}
 </style>
 </head>
 <body>
@@ -340,12 +347,35 @@ const DEFAULT_PERMS=[
  {role_key:'restaurant',role_label:'مدير مطعم',can_directory:true,can_customer:false,can_restaurants_mgmt:true,can_customers_mgmt:false,can_drivers_mgmt:false,can_delivery:false,can_settings:false,can_delete:false,can_audit:false},
  {role_key:'driver',role_label:'عامل توصيل',can_directory:true,can_customer:false,can_restaurants_mgmt:false,can_customers_mgmt:false,can_drivers_mgmt:false,can_delivery:true,can_settings:false,can_delete:false,can_audit:false},
  {role_key:'customer',role_label:'الزبون',can_directory:true,can_customer:true,can_restaurants_mgmt:false,can_customers_mgmt:false,can_drivers_mgmt:false,can_delivery:false,can_settings:false,can_delete:false,can_audit:false}];
+const NEWDEF={admin:{can_manage_menu:true,can_offers:true,can_set_fee:true,can_edit_info:true,can_assign_driver:true,can_delete_orders:true,can_export:true,can_cancel_order:true,can_set_avail:true},
+ restaurant:{can_manage_menu:true,can_offers:true,can_set_fee:true,can_edit_info:true,can_assign_driver:true,can_delete_orders:true,can_export:true,can_cancel_order:true,can_set_avail:true},
+ driver:{can_manage_menu:false,can_offers:false,can_set_fee:false,can_edit_info:false,can_assign_driver:false,can_delete_orders:false,can_export:true,can_cancel_order:false,can_set_avail:true},
+ customer:{can_manage_menu:false,can_offers:false,can_set_fee:false,can_edit_info:false,can_assign_driver:false,can_delete_orders:false,can_export:true,can_cancel_order:true,can_set_avail:false}};
+DEFAULT_PERMS.forEach(p=>Object.assign(p,NEWDEF[p.role_key]));
+const PERM_GROUPS=[
+ {role:'restaurant',title:'مدير المحل',ic:'store',note:'يتحكم بمحله فقط دائماً. هذه الصلاحيات تحدد ما يستطيع فعله داخل محله.',items:[
+  ['can_manage_menu','إدارة المنتجات','إضافة وتعديل وحذف المنتجات وتغيير أسعارها وإخفاؤها'],
+  ['can_offers','إنشاء العروض','وضع سعر سابق وسعر حالي ووقت انتهاء على المنتجات'],
+  ['can_set_fee','تغيير أجرة التوصيل','تعديل أجرة التوصيل لزبائن محله'],
+  ['can_edit_info','تعديل بيانات المحل','الاسم والشعار والأيقونة واللون وساعات العمل والوصف'],
+  ['can_assign_driver','تعيين كابتن التوصيل','تحويل الطلبات إلى كابتن متاح'],
+  ['can_delete_orders','حذف الطلبات المنتهية','حذف الطلبات المسلّمة أو الملغاة من سجل المحل'],
+  ['can_export','تصدير البيانات','PDF وWord وExcel لطلباته وقائمته']]},
+ {role:'driver',title:'عامل التوصيل',ic:'bike',note:'يرى الطلبات المحوّلة إليه فقط.',items:[
+  ['can_delivery','استلام الطلبات وتوصيلها','فتح صفحة التوصيل وتغيير حالة الطلبات المحوّلة له. بإيقافها يُحجب حسابه عن الطلبات'],
+  ['can_set_avail','تغيير حالته (متاح / مشغول)','الزر البارز في صفحته'],
+  ['can_export','تصدير البيانات','تصدير سجل طلباته']]},
+ {role:'customer',title:'الزبون (ومن يدخل دون حساب)',ic:'user',note:'تنطبق على الزائر أيضاً.',items:[
+  ['can_directory','تصفح المحلات والمنتجات والعروض','رؤية المحلات دون الطلب. بإيقافها يختفي كل المحتوى عن الزبائن'],
+  ['can_customer','إرسال الطلبات','الطلب من المحلات'],
+  ['can_cancel_order','إلغاء الطلب','إلغاء الطلب قبل أن يقبله المحل'],
+  ['can_export','تصدير البيانات','تصدير طلباته']]}];
 const STATUS={pending:'بانتظار القبول',preparing:'قيد التحضير',ready:'جاهز',picked_up:'في الطريق',delivered:'تم التسليم',cancelled:'ملغي'};
 const STEPS=['pending','preparing','ready','picked_up','delivered'];
 const STEP_LBL={pending:'الانتظار',preparing:'التحضير',ready:'جاهز',picked_up:'بالطريق',delivered:'التسليم'};
 const STEP_ICON={pending:'clock',preparing:'pot',ready:'bag',picked_up:'bike',delivered:'check'};
 const STATUS_MSG={preparing:'تم قبول طلبك وبدأ تحضيره.',ready:'طلبك جاهز وسيصلك الكابتن قريباً.',picked_up:'طلبك في الطريق إليك.',delivered:'تم تسليم طلبك، بالهناء والعافية.'};
-const ERRS={BAD_CREDENTIALS:'الرقم السري الحالي غير صحيح.',CANNOT_REMOVE_SELF:'لا يمكنك حذف حسابك الحالي.',PHONE_TAKEN:'هذا الرقم له حساب بالفعل، سجّل الدخول به.',USERNAME_TAKEN:'اسم المستخدم مستخدم، اختر اسماً آخر.',REST_UNAVAILABLE:'هذا المحل لم يعد متاحاً للتسجيل، ربما أُنشئ له حساب.',INVALID_INPUT:'أكمل الحقول المطلوبة. الرقم السري 4 خانات على الأقل.'};
+const ERRS={INVALID_PHONE:'رقم الهاتف يجب أن يبدأ بـ 077 أو 078 ويتكون من 11 رقماً.',INVALID_ADDRESS:'العنوان لا يقل عن 5 أحرف.',BAD_CREDENTIALS:'الرقم السري الحالي غير صحيح.',CANNOT_REMOVE_SELF:'لا يمكنك حذف حسابك الحالي.',PHONE_TAKEN:'هذا الرقم له حساب بالفعل، سجّل الدخول به.',USERNAME_TAKEN:'اسم المستخدم مستخدم، اختر اسماً آخر.',REST_UNAVAILABLE:'هذا المحل لم يعد متاحاً للتسجيل، ربما أُنشئ له حساب.',INVALID_INPUT:'أكمل الحقول المطلوبة. الرقم السري 4 خانات على الأقل.'};
 const errMsg=e=>{const m=(e&&e.message)||String(e);for(const k in ERRS)if(m.includes(k))return ERRS[k];return m};
 
 /* ============ الحالة ============ */
@@ -361,6 +391,10 @@ function save(k,v,sess){try{(sess?sessionStorage:localStorage).setItem(k,JSON.st
 /* ============ أدوات ============ */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const AR_D='٠١٢٣٤٥٦٧٨٩',PR_D='۰۱۲۳۴۵۶۷۸۹';
+const normPhone=v=>{let t=String(v||'').replace(/[٠-٩]/g,d=>AR_D.indexOf(d)).replace(/[۰-۹]/g,d=>PR_D.indexOf(d)).replace(/[^\d+]/g,'');if(t.startsWith('+964'))t='0'+t.slice(4);else if(t.startsWith('00964'))t='0'+t.slice(5);else if(t.startsWith('964'))t='0'+t.slice(3);return t};
+const validPhone=v=>/^07[78]\d{8}$/.test(v);
+const validAddr=v=>String(v||'').trim().length>=5;
 const money=n=>Number(n||0).toLocaleString('en-US')+' د.ع';
 const I=(n,c='')=>`<svg class="i ${c}"><use href="#i-${n}"/></svg>`;
 const fmtDate=iso=>{if(!iso)return'-';const d=new Date(iso);return isNaN(d)?'-':`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
@@ -371,8 +405,10 @@ const perm=()=>S.perms.find(p=>p.role_key===session.role)||DEFAULT_PERMS[3];
 const isAdmin=()=>session.role==='admin';
 const isOwner=()=>session.role==='restaurant';
 const isGuest=()=>session.role==='customer'&&!session.userId;
-const canBrowse=()=>isAdmin()||!!perm().can_directory;
-const canOrder=()=>isAdmin()||!!perm().can_customer;
+const can=k=>{if(isAdmin())return true;const p=perm();if(p&&p[k]!=null)return !!p[k];const d=DEFAULT_PERMS.find(x=>x.role_key===session.role);return !!(d&&d[k])};
+const permOf=(role,k)=>{const p=S.perms.find(x=>x.role_key===role);if(p&&p[k]!=null)return !!p[k];const d=DEFAULT_PERMS.find(x=>x.role_key===role);return !!(d&&d[k])};
+const canBrowse=()=>can('can_directory');
+const canOrder=()=>can('can_customer');
 const canDelete=()=>isAdmin()||!!perm().can_delete;
 const canDeleteMenu=()=>isAdmin()||isOwner()||!!perm().can_delete;
 const norm=s=>String(s||'').toLowerCase();
@@ -484,8 +520,9 @@ function pendingAccts(){return S.rests.filter(r=>acctOf(r)==='pending').length+S
 function navItems(){
   const p=perm(),it=[['home','home','المطاعم'],['track','box','طلباتي']];
   if(isOwner()||isAdmin())it.push(['panel',(isOwner()&&S.rests.find(r=>r.id===session.userId)?.brand_icon)||'store','متجري']);
-  if(session.role==='driver'||isAdmin()||(p.can_delivery&&session.role!=='customer'))it.push(['driver','bike','التوصيل']);
+  if((session.role==='driver'&&can('can_delivery'))||isAdmin()||(p.can_delivery&&session.role!=='customer'&&session.role!=='driver'))it.push(['driver','bike','التوصيل']);
   if(isAdmin()||p.can_settings)it.push(['admin','cog','الإدارة']);
+  if(isAdmin())it.push(['perms','shield','الصلاحيات']);
   return it;
 }
 function badgeFor(k){
@@ -512,7 +549,7 @@ function render(){
   const [,page,arg]=(location.hash||'#/home').split('/');const v=$('#view');
   if(!S.loaded){v.innerHTML=skeleton();return}
   if(S.err&&!S.rests.length){v.innerHTML=`<div class="empty">${I('refresh')}<b>تعذر تحميل البيانات</b>${esc(S.err)}<div class="acts" style="justify-content:center"><button class="btn" data-act="retry">إعادة المحاولة</button></div></div>`;return}
-  ({home:viewHome,r:()=>viewMenu(arg),track:viewTrack,me:viewMe,signup:viewSignup,panel:viewPanel,driver:viewDriver,admin:viewAdmin}[page]||viewHome)();
+  ({home:viewHome,r:()=>viewMenu(arg),track:viewTrack,me:viewMe,signup:()=>{location.replace('#/me')},perms:viewPerms,panel:viewPanel,driver:viewDriver,admin:viewAdmin}[page]||viewHome)();
   renderCartBar(page,arg);
 }
 window.addEventListener('hashchange',()=>{window.scrollTo(0,0);render()});
@@ -534,7 +571,7 @@ function shopCard(r){
   return `<article class="shop ${r.is_open?'':'closed'}" style="--c:${rc(r)}" data-act="openRest" data-id="${r.id}"><div class="awn"></div>
    <div class="shop-b"><div class="shop-top">${mark(r)}<div class="shop-t"><h3>${esc(r.name)}</h3><p>${esc(r.address||'العنوان غير مسجل')}</p></div><span class="st ${r.is_open?'o':'c'}">${r.is_open?'مفتوح':'مغلق'}</span></div>
    <div class="shop-m">${S.cols.type?`<span>${I(SHOP_ICON[r.shop_type||'مطعم']||'store','sm')}${esc(r.shop_type||'مطعم')}</span>`:''}${hasOffer(r.id)?`<span class="badge offtag">${I('tag','sm')}عروض</span>`:''}<span>${I('bike','sm')}توصيل ${money(feeOf(r))}</span>
-    <span class="call">${r.phone?`<a class="btn g sm" href="tel:${esc(String(r.phone).replace(/[^\d+]/g,''))}" aria-label="اتصال">${I('phone','sm')}</a>`:''}${mine?`<button class="btn a sm" data-act="manageRest" data-id="${r.id}">${I('edit','sm')}إدارة</button>`:''}</span></div></div></article>`;
+    <span class="call">${mine?`<button class="btn a sm" data-act="manageRest" data-id="${r.id}">${I('edit','sm')}إدارة</button>`:''}</span></div></div></article>`;
 }
 function drawRests(){
   drawOffers();drawProducts();
@@ -561,7 +598,7 @@ async function viewMenu(id){
      <a class="back" href="#/home">${I('back','sm')}كل المحلات</a>
      <div class="rowc">${mark(r)}<div><h1>${esc(r.name)}</h1><span class="st ${r.is_open?'o':'c'}">${r.is_open?'مفتوح':'مغلق'}</span></div></div>
      ${r.description?`<p class="mut" style="margin:10px 0 0">${esc(r.description)}</p>`:''}
-     <div class="sinfo"><span>${I('pin','sm')}${esc(r.address||'-')}</span><span>${I('bike','sm')}التوصيل ${money(feeOf(r))}</span>${r.opening_hours?`<span>${I('clock','sm')}${esc(r.opening_hours)}</span>`:''}${r.phone?`<span>${I('phone','sm')}${esc(r.phone)}</span>`:''}</div></div></div>
+     <div class="sinfo"><span>${I('pin','sm')}${esc(r.address||'-')}</span><span>${I('bike','sm')}التوصيل ${money(feeOf(r))}</span>${r.opening_hours?`<span>${I('clock','sm')}${esc(r.opening_hours)}</span>`:''}</div></div></div>
    ${r.is_open?'':`<div class="warn">هذا المحل مغلق الآن، يمكنك تصفح القائمة لكن لا يمكن إرسال طلب.</div>`}
    ${canOrder()?'':`<div class="warn">حسابك الحالي يتيح التصفح فقط، ولا يملك صلاحية الطلب.</div>`}
    <div class="cats">${cats.map(c=>`<button class="pill ${ui.cat===c?'on':''}" data-act="setCat" data-k="${esc(c)}">${c==='all'?'الكل':esc(c)}</button>`).join('')}</div>
@@ -614,7 +651,7 @@ function openCart(){
     <div class="stp"><button data-act="cartInc" data-r="${cart.restId}" data-id="${id}" aria-label="زيادة">${I('plus','sm')}</button><b>${l.q}</b><button data-act="cartDec" data-r="${cart.restId}" data-id="${id}" aria-label="إنقاص">${I('minus','sm')}</button></div></div>`).join('')}</div>
   <div class="fgrid" style="margin:14px 0">
    <div><label for="coName">الاسم *</label><input id="coName" value="${esc(keep.coName??info.name??(session.name!=='زائر'?session.name:''))}" autocomplete="name"></div>
-   <div><label for="coPhone">رقم الهاتف *</label><input id="coPhone" type="tel" inputmode="tel" placeholder="07xxxxxxxxx" value="${esc(keep.coPhone??session.phone??info.phone??'')}" autocomplete="tel"></div>
+   <div><label for="coPhone">رقم الهاتف *</label><input id="coPhone" type="tel" inputmode="tel" placeholder="077xxxxxxxx أو 078xxxxxxxx" maxlength="14" value="${esc(keep.coPhone??session.phone??info.phone??'')}" autocomplete="tel"></div>
    <div class="full"><label for="coAddr">العنوان وأقرب نقطة دالة *</label><input id="coAddr" value="${esc(keep.coAddr??info.address??session.address??'')}" autocomplete="street-address"></div>
    <div class="full"><label for="coNotes">ملاحظات للمحل</label><input id="coNotes" placeholder="مثلاً: بدون بصل" value="${esc(keep.coNotes??'')}"></div></div>
   <div class="items"><div class="line"><span>المجموع</span><span>${money(sub)}</span></div><div class="line"><span>أجرة التوصيل</span><span>${money(fee)}</span></div><div class="line t"><span>الإجمالي</span><span style="color:var(--pom)">${money(sub+fee)}</span></div></div>
@@ -632,9 +669,10 @@ async function validateCart(){
 }
 async function submitOrder(btn){
   const g=id=>$(id).value.trim();
-  const customer_name=g('#coName'),customer_phone=g('#coPhone'),customer_address=g('#coAddr'),notes=g('#coNotes');
+  const customer_name=g('#coName'),customer_phone=normPhone(g('#coPhone')),customer_address=g('#coAddr'),notes=g('#coNotes');
   if(!customer_name||!customer_phone||!customer_address)return toast('أكمل الاسم والهاتف والعنوان',true);
-  if(!/^[0-9+\s-]{9,15}$/.test(customer_phone))return toast('رقم الهاتف غير صالح',true);
+  if(!validPhone(customer_phone))return toast('رقم الهاتف يجب أن يبدأ بـ 077 أو 078 ويتكون من 11 رقماً',true);
+  if(!validAddr(customer_address))return toast('العنوان قصير، اكتب 5 أحرف على الأقل (المنطقة وأقرب نقطة دالة)',true);
   const r=S.rests.find(x=>x.id===cart.restId);if(!r||!r.is_open)return toast('المحل مغلق حالياً',true);
   btn.disabled=true;btn.textContent='جارٍ الإرسال...';
   try{
@@ -725,7 +763,7 @@ function viewMe(){
      <div><label for="lgUser" id="lgUserL">رقم الهاتف</label><input id="lgUser" autocomplete="username" inputmode="tel"></div>
      <div><label for="lgPass">الرقم السري</label><input id="lgPass" type="password" autocomplete="current-password"></div>
      <button class="btn block" data-act="doLogin">دخول</button></div></div>
-     <div class="card" style="max-width:480px"><div class="title">ليس لديك حساب؟</div><p class="mut" style="margin:4px 0 10px">أنشئ حساباً كزبون، أو سجّل محلك أو كابتن توصيل.</p><a class="btn pom" href="#/signup">إنشاء حساب</a></div>
+     <div class="card" style="max-width:480px"><div class="title">ليس لديك حساب؟</div><p class="mut" style="margin:4px 0 0">الحسابات تنشئها إدارة زاب دلفري فقط. يمكنك التصفح والطلب دون حساب، وللحصول على حساب تواصل مع الإدارة.</p></div>
      <div class="card" style="max-width:480px"><div class="row"><span>المظهر</span><button class="btn g sm" data-act="theme">${I('moon','sm')}تبديل فاتح / داكن</button></div></div>`;
   }else{
     const extra=navItems().slice(2);
@@ -900,7 +938,7 @@ async function assignDriver(id,did){const {error}=await db.from('orders').update
 async function setEta(id){const v=Number($('#eta-'+id).value||35);const {error}=await db.from('orders').update({estimated_minutes:v}).eq('id',id);if(error)return toast('خطأ: '+error.message,true);toast('تم تحديث الوقت');softRefresh()}
 
 function viewDriver(){
-  if(guard(session.role==='driver'||isAdmin()||(perm().can_delivery&&session.role!=='customer'),'سجّل الدخول بحساب الكابتن لعرض الطلبات'))return;
+  if(guard((session.role==='driver'&&can('can_delivery'))||isAdmin()||(perm().can_delivery&&session.role!=='customer'&&session.role!=='driver'),session.role==='driver'?'صلاحية التوصيل موقوفة لحسابك. تواصل مع الإدارة':'سجّل الدخول بحساب الكابتن لعرض الطلبات'))return;
   const drv=session.role==='driver';
   const mine=drv?S.orders.filter(o=>o.driver_id===session.userId):S.orders.filter(o=>o.driver_id);
   const act=mine.filter(o=>['preparing','ready','picked_up'].includes(o.status)),done=mine.filter(o=>['delivered','cancelled'].includes(o.status));
@@ -911,7 +949,7 @@ function viewDriver(){
 }
 
 /* ============ الإدارة ============ */
-const ADMIN_TABS=[['overview','home','نظرة عامة'],['rests','store','المحلات'],['accounts','key','الحسابات'],['drivers','bike','الكباتن'],['customers','users','الزبائن'],['perms','shield','الصلاحيات'],['audit','list','السجل'],['payouts','money','المستحقات'],['orders','box','الطلبات']];
+const ADMIN_TABS=[['overview','home','نظرة عامة'],['rests','store','المحلات'],['accounts','key','الحسابات'],['drivers','bike','الكباتن'],['customers','users','الزبائن'],['audit','list','السجل'],['payouts','money','المستحقات'],['orders','box','الطلبات']];
 function viewAdmin(){
   if(guard(isAdmin()||perm().can_settings,'هذه الصفحة للإدارة فقط'))return;
   const tabs=ADMIN_TABS.filter(t=>isAdmin()||({rests:perm().can_restaurants_mgmt,drivers:perm().can_drivers_mgmt,customers:perm().can_customers_mgmt,audit:perm().can_audit,accounts:false}[t[0]]??t[0]==='overview'));
@@ -1077,13 +1115,15 @@ async function saveDrv(btn){
   logAudit(id?'تعديل كابتن':'إضافة كابتن','driver',id,p.name);closeSheet();toast('تم الحفظ');loadAll()}
 async function delDrv(id){const d=S.drivers.find(x=>x.id===id);if(!await askConfirm('حذف كابتن',`سيُحذف "${d?.name}". تبقى طلباته السابقة دون كابتن.`,'حذف'))return;closeSheet();
   const {error}=await db.from('drivers').delete().eq('id',id);if(error)return toast('تعذر الحذف: '+error.message+' — شغّل setup-v12.sql',true);logAudit('حذف كابتن','driver',id,d?.name);toast('تم الحذف');loadAll()}
-function custForm(id){const c=id?S.customers.find(x=>x.id===id):{};formSheet(id?'تعديل زبون':'إضافة زبون',[{k:'name',l:'الاسم *'},{k:'phone',l:'الهاتف *'},{k:'address',l:'العنوان',full:1},{k:'passcode',l:'رقم سري للحساب (اختياري، فارغ = بدون تغيير)',full:1}],{...c,passcode:''},'saveCust',id)}
-async function saveCust(btn){const id=btn.dataset.id,p={name:gv('name'),phone:gv('phone'),address:gv('address')||null};if(gv('passcode')){if(gv('passcode').length<4)return toast('الرقم السري 4 خانات على الأقل',true);p.passcode=gv('passcode')}
+function custForm(id){const c=id?S.customers.find(x=>x.id===id):{};formSheet(id?'تعديل زبون':'إضافة زبون',[{k:'name',l:'الاسم *'},{k:'phone',l:'الهاتف *'},{k:'address',l:'العنوان * (5 أحرف على الأقل)',full:1},{k:'passcode',l:'رقم سري للحساب (اختياري، فارغ = بدون تغيير)',full:1}],{...c,passcode:''},'saveCust',id)}
+async function saveCust(btn){const id=btn.dataset.id,p={name:gv('name'),phone:normPhone(gv('phone')),address:gv('address')};if(gv('passcode')){if(gv('passcode').length<4)return toast('الرقم السري 4 خانات على الأقل',true);p.passcode=gv('passcode')}
   if(!p.name||!p.phone)return toast('الاسم والهاتف مطلوبان',true);
+  if(!validPhone(p.phone))return toast('رقم الهاتف يجب أن يبدأ بـ 077 أو 078 ويتكون من 11 رقماً',true);
+  if(!validAddr(p.address))return toast('العنوان لا يقل عن 5 أحرف',true);
   const res=id?await db.from('customers').update(p).eq('id',id):await db.from('customers').insert(p);if(res.error)return toast('فشل الحفظ: '+errMsg(res.error),true);logAudit(id?'تعديل زبون':'إضافة زبون','customer',id,p.name);closeSheet();toast('تم الحفظ');loadAll()}
 async function delCust(id){const c=S.customers.find(x=>x.id===id);if(!await askConfirm('حذف زبون',`سيُحذف "${c?.name}".`,'حذف'))return;closeSheet();const {error}=await db.from('customers').delete().eq('id',id);if(error)return toast('تعذر الحذف: '+error.message,true);logAudit('حذف زبون','customer',id,c?.name);toast('تم الحذف');loadAll()}
 async function savePerms(){const {error}=await db.from('role_permissions').upsert(S.perms.map(p=>({...p,updated_at:new Date().toISOString()})),{onConflict:'role_key'});
-  if(error)return toast('تعذر الحفظ: '+error.message+(/can_directory/.test(error.message)?' — شغّل setup-v12.sql':''),true);logAudit('تحديث الصلاحيات','role_permissions','all','');toast('تم حفظ الصلاحيات');renderNav()}
+  if(error)return toast('تعذر الحفظ: '+error.message+(/can_|column/.test(error.message)?' — شغّل ملف setup-v15.sql في Supabase أولاً':''),true);logAudit('تحديث الصلاحيات','role_permissions','all','');toast('تم حفظ الصلاحيات');renderNav()}
 function exportCsv(){
   const rows=[['رقم','التاريخ','المحل','الزبون','الهاتف','العنوان','الحالة','الإجمالي']].concat(S.orders.map(o=>[shortId(o.id),fmtDate(o.created_at),o.restaurants?.name||'',o.customer_name,o.customer_phone,o.customer_address,STATUS[o.status]||o.status,totalOf(o)]));
   const csv='\ufeff'+rows.map(r=>r.map(c=>`"${String(c??'').replace(/"/g,'""')}"`).join(',')).join('\n');
@@ -1327,6 +1367,17 @@ function exportDo(key,fmt){
   document.getElementById('spGo').addEventListener('click',go);
   setTimeout(()=>{try{document.getElementById('spGo').focus({preventScroll:true})}catch{}},300);
 })();
+
+/* ============ صفحة الصلاحيات (للإدارة فقط) ============ */
+function viewPerms(){
+  if(guard(isAdmin(),'هذه الصفحة للإدارة فقط'))return;
+  $('#view').innerHTML=`<div class="row" style="margin-bottom:6px"><h2 class="h2" style="margin:0">${I('shield')}الصلاحيات</h2><div class="acts" style="margin:0"><button class="btn g sm" data-act="permsReset">${I('refresh','sm')}الافتراضي</button><button class="btn pom" data-act="savePerms">حفظ الصلاحيات</button></div></div>
+  <p class="mut" style="margin-top:0">كل خيار هنا يغيّر ما يستطيع فعله كل نوع من الحسابات فعلياً داخل الموقع: تختفي الأزرار الممنوعة وتُرفض عمليتها. الإدارة لها كل الصلاحيات دائماً.</p>
+  ${PERM_GROUPS.map(g=>`<div class="card"><div class="rowc" style="margin-bottom:4px"><div class="mark" style="--c:var(--river);width:40px;height:40px">${I(g.ic)}</div><div><div class="title" style="font-size:1.05rem">${g.title}</div><div class="mut">${g.note}</div></div></div>
+   ${g.items.map(([k,t,d])=>`<label class="perm-row"><span><b>${t}</b><small class="mut">${d}</small></span><input type="checkbox" class="sw" ${permOf(g.role,k)?'checked':''} data-chg="perm" data-role="${g.role}" data-f="${k}" aria-label="${g.title}: ${t}"></label>`).join('')}</div>`).join('')}
+  <div class="card"><div class="rowc"><div class="mark" style="--c:var(--pom);width:40px;height:40px">${I('cog')}</div><div><div class="title">الإدارة</div><div class="mut">كل الصلاحيات مفعّلة دائماً ولا يمكن تقييدها. تعدّل حسابك وتضيف مدراء من صفحة «حسابي».</div></div></div></div>`;
+}
+function permsReset(){S.perms=DEFAULT_PERMS.map(p=>({...p}));viewPerms();toast('رُجعت القيم الافتراضية، اضغط حفظ لاعتمادها')}
 /* ============ توجيه الأحداث ============ */
 const ACT={
   closeSheet,doLogin,logout,openCart,theme:toggleTheme,exportCsv,retry:()=>{S.loaded=false;render();loadAll()},
@@ -1344,7 +1395,7 @@ const ACT={
   adminTab:d=>{ui.adminTab=d.k;ui.adminQ='';render()},
   restForm:d=>restForm(d.id,d.owner==='1'),saveRest:(d,b)=>saveRest(b),delRest:d=>delRest(d.id),
   drvForm:d=>drvForm(d.id),saveDrv:(d,b)=>saveDrv(b),delDrv:d=>delDrv(d.id),
-  custForm:d=>custForm(d.id),saveCust:(d,b)=>saveCust(b),delCust:d=>delCust(d.id),savePerms,
+  permsReset,custForm:d=>custForm(d.id),saveCust:(d,b)=>saveCust(b),delCust:d=>delCust(d.id),savePerms,
   signType:d=>{ui.signType=d.k;viewSignup()},doSignup:(d,b)=>doSignup(b),
   acctForm,saveAcct:(d,b)=>saveAcct(b),acctSet:d=>acctSet(d.k,d.id,d.s),acctPass:d=>acctPass(d.k,d.id),saveAcctPass:d=>saveAcctPass(d.k,d.id),acctDel:d=>acctDel(d.k,d.id),
   exportOpen:d=>exportOpen(d.k),exportDo:d=>exportDo(d.k,d.f),delOrder:d=>delOrder(d.id),clearDone:d=>clearDone(d.k),hideMyOrder:d=>hideMyOrder(d.id),
@@ -1352,6 +1403,28 @@ const ACT={
   offerForm:d=>offerForm(d.id),offerPreset:d=>offerPreset(Number(d.h)),saveOffer:d=>saveOffer(d.id),endOffer:d=>endOffer(d.id),dupItem:d=>dupItem(d.id),pick:(d,b)=>pick(b),
   drvTab:d=>{ui.drvTab=d.k;render()},saveAdminProfile,openAdmins,admOpen,admAdd,admRemove:d=>admRemove(d.u)
 };
+const deny=()=>toast('هذا الإجراء غير مسموح لحسابك. تواصل مع الإدارة',true);
+const GATE={menuForm:'can_manage_menu',saveMenu:'can_manage_menu',delMenu:'can_manage_menu',toggleAvail:'can_manage_menu',dupItem:'can_manage_menu',
+ offerForm:'can_offers',saveOffer:'can_offers',endOffer:'can_offers',saveFee:'can_set_fee',assignOpen:'can_assign_driver',assignTo:'can_assign_driver',
+ delOrder:'can_delete_orders',exportOpen:'can_export',exportDo:'can_export',setAvail:'can_set_avail'};
+Object.keys(GATE).forEach(k=>{const f=ACT[k];ACT[k]=(d,b)=>can(GATE[k])?f(d,b):deny()});
+{const f=ACT.clearDone;ACT.clearDone=(d,b)=>(isAdmin()||can('can_delete_orders'))?f(d,b):deny()}
+{const f=ACT.restForm;ACT.restForm=(d,b)=>(d.owner==='1'&&!can('can_edit_info'))?deny():f(d,b)}
+{const f=ACT.status;ACT.status=(d,b)=>(d.s==='cancelled'&&session.role==='customer'&&!can('can_cancel_order'))?deny():f(d,b)}
+function applyGates(){
+  const v=document.getElementById('view');if(!v||isAdmin())return;
+  const rm=sel=>v.querySelectorAll(sel).forEach(e=>e.remove());
+  if(!can('can_manage_menu')){rm('[data-act=menuForm],[data-act=toggleAvail],[data-act=dupItem],[data-act=delMenu]');v.querySelectorAll('[data-chg=quickPrice]').forEach(e=>e.disabled=true)}
+  if(!can('can_offers'))rm('[data-act=offerForm]');
+  if(!can('can_set_fee'))v.querySelectorAll('#quickFee').forEach(e=>e.closest('.card')?.remove());
+  if(!can('can_edit_info'))rm('[data-act=restForm][data-owner="1"]');
+  if(!can('can_assign_driver'))rm('[data-act=assignOpen]');
+  if(!can('can_delete_orders'))rm('[data-act=delOrder],[data-act=clearDone]');
+  if(!can('can_export'))rm('[data-act=exportOpen]');
+  if(session.role==='customer'&&!can('can_cancel_order'))rm('[data-act=status][data-s=cancelled]');
+  if(session.role==='driver'&&!can('can_set_avail'))v.querySelectorAll('.avail button').forEach(e=>e.remove());
+}
+new MutationObserver(()=>applyGates()).observe(document.getElementById('view'),{childList:true,subtree:true});
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]');if(!el)return;
   const link=e.target.closest('a[href]');if(link&&link!==el)return;
@@ -1362,10 +1435,10 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('change',e=>{
   const el=e.target.closest('[data-chg]');if(!el)return;const d=el.dataset;
-  if(d.chg==='assign')assignDriver(d.id,el.value);
+  if(d.chg==='assign'){if(can('can_assign_driver'))assignDriver(d.id,el.value);else deny()}
   if(d.chg==='pickRest'){ui.adminRest=el.value;render()}
-  if(d.chg==='perm'){const p=S.perms.find(x=>x.role_key===d.role);if(p)p[d.f]=el.checked}
-  if(d.chg==='quickPrice')quickPrice(d.id,el.value);
+  if(d.chg==='perm'){let p=S.perms.find(x=>x.role_key===d.role);if(!p){p={...(DEFAULT_PERMS.find(x=>x.role_key===d.role)||{role_key:d.role})};S.perms.push(p)}p[d.f]=el.checked}
+  if(d.chg==='quickPrice'){if(can('can_manage_menu'))quickPrice(d.id,el.value);else deny()}
   if(d.chg==='acctRole')acctRoleChange();
   if(d.chg==='acctTarget')acctInfo();
   if(d.chg==='lgRole'){$('#lgUserL').textContent=el.value==='customer'?'رقم الهاتف':'اسم المستخدم';$('#lgUser').inputMode=el.value==='customer'?'tel':'text'}
