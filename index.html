@@ -217,6 +217,35 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--river)}
 .al{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1.5px dashed var(--line)}
 .al.un{background:var(--amber-t);margin:0 -8px;padding:10px 8px;border-radius:10px}
 .drv{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1.5px dashed var(--line);flex-wrap:wrap}
+
+/* ===== v14: الترحيب والتصدير ===== */
+.splash{position:fixed;inset:0;z-index:300;background:radial-gradient(120% 55% at 50% 0%,#0B4954 0%,#062329 70%);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:max(28px,env(safe-area-inset-top)) 22px max(26px,env(safe-area-inset-bottom));text-align:center;overflow:hidden;transition:opacity .45s,transform .45s}
+.splash.out{opacity:0;transform:scale(1.04);pointer-events:none}
+.splash::before{content:"";position:absolute;inset:0 0 auto 0;height:44px;background:repeating-linear-gradient(90deg,#C8143F 0 26px,#FFFFFF 26px 52px);border-radius:0 0 18px 18px/0 0 14px 14px;box-shadow:0 6px 0 rgba(0,0,0,.25)}
+.splash>*{position:relative}
+.sp-top{margin-top:72px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.sp-hi{font-size:1.15rem;opacity:.85;font-weight:500}
+.sp-name{font-family:'Noto Kufi Arabic','IBM Plex Sans Arabic',sans-serif;font-weight:900;font-size:clamp(3.2rem,17vw,6.4rem);line-height:1.05;letter-spacing:-.01em;color:#fff}
+.sp-lat{font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;font-weight:700;letter-spacing:.42em;font-size:clamp(.95rem,4.4vw,1.35rem);color:var(--amber);margin-inline-start:.42em;direction:ltr}
+.sp-road{width:min(520px,100%);display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;margin:26px 0 6px}
+.sp-road .pt{display:grid;place-items:center;gap:4px;font-size:.85rem;font-weight:600}
+.sp-road .pt span.ic{width:54px;height:54px;border-radius:16px;background:rgba(255,255,255,.1);display:grid;place-items:center;border:1.5px solid rgba(255,255,255,.25)}
+.sp-road .pt .i{width:26px;height:26px}
+.sp-line{position:relative;height:54px}
+.sp-line::before{content:"";position:absolute;inset-inline:0;top:50%;border-top:3px dashed rgba(255,255,255,.4)}
+.sp-bike{position:absolute;top:50%;margin-top:-22px;width:44px;height:44px;border-radius:50%;background:var(--amber);color:#1A1200;display:grid;place-items:center;animation:ride 2.6s cubic-bezier(.5,0,.3,1) infinite}
+.sp-bike .i{width:24px;height:24px}
+@keyframes ride{0%{inset-inline-start:-4px}100%{inset-inline-start:calc(100% - 40px)}}
+.sp-tag{max-width:30ch;font-size:1.08rem;line-height:1.75;opacity:.92;margin:8px auto 0}
+.sp-go{width:min(380px,100%);border:0;border-radius:99px;background:var(--amber);color:#1A1200;font:inherit;font-weight:800;font-size:1.2rem;padding:17px 22px;display:flex;align-items:center;justify-content:center;gap:12px;cursor:pointer;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.sp-go .i{width:22px;height:22px;transform:scaleX(-1)}
+.sp-go:active{transform:scale(.98)}
+.sp-mid{display:flex;flex-direction:column;align-items:center;width:100%;gap:0}
+.sp-by{font-size:.95rem;opacity:.8}.sp-by b{color:#fff;font-weight:700;opacity:1}
+@media(max-height:620px){.sp-top{margin-top:44px}.sp-road{margin:12px 0 0}.sp-tag{font-size:.95rem}}
+.xsheet-b{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.xsheet-b .btn{justify-content:center;padding:16px 10px;font-size:1rem}
+.btn.x{background:var(--soft);color:var(--ink)}
 </style>
 </head>
 <body>
@@ -266,6 +295,18 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--river)}
 <symbol id="i-flame" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.2-.3-4.2 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.4 1-3.5.4 1.2 1 2 2.5 2.500z"/></symbol>
 </svg>
 
+
+<div class="splash" id="splash" role="dialog" aria-modal="true" aria-label="ترحيب">
+  <div class="sp-top"><div class="sp-hi">أهلاً بكم في</div><div class="sp-name">زاب دلفري</div><div class="sp-lat">ZAB DELIVERY</div></div>
+  <div class="sp-mid">
+    <div class="sp-road" aria-hidden="true"><div class="pt"><span class="ic"><svg class="i"><use href="#i-store"/></svg></span>السوق</div><div class="sp-line"><div class="sp-bike"><svg class="i"><use href="#i-bike"/></svg></div></div><div class="pt"><span class="ic"><svg class="i"><use href="#i-home"/></svg></span>البيت</div></div>
+    <p class="sp-tag">سرعة في التوصيل، والسوق كله يصل إلى بيتك.</p>
+  </div>
+  <div style="width:100%;display:grid;gap:16px;justify-items:center">
+    <button class="sp-go" id="spGo" type="button"><span>الانتقال إلى السوق</span><svg class="i"><use href="#i-back"/></svg></button>
+    <div class="sp-by">تصميم: <b>حسن كامل</b></div>
+  </div>
+</div>
 <header class="top"><div class="top-in">
   <a class="brand" href="#/home"><div class="lg-mark"><svg class="i lg"><use href="#i-bike"/></svg></div><div><b>زاب دلفري</b><small>ناحية الزاب</small></div></a>
   <nav class="dnav" id="dnav" aria-label="التنقل"></nav>
@@ -636,6 +677,7 @@ function orderCard(o,mode){
     if(STATUS_MSG[o.status]&&o.customer_phone)acts+=`<a class="btn wa sm" target="_blank" rel="noopener" href="${waLink(o.customer_phone,'زاب دلفري، طلب #'+shortId(o.id)+': '+STATUS_MSG[o.status])}">${I('chat','sm')}أخبر الزبون</a>`;
     acts+=`<button class="btn g sm" data-act="printOrder" data-id="${o.id}">${I('print','sm')}طباعة</button>`;
     acts+=phoneBtns(o.customer_phone,'الزبون')+phoneBtns(o.drivers?.phone,'الكابتن');
+    if(isDone(o)||isAdmin())acts+=`<button class="btn d sm" data-act="delOrder" data-id="${o.id}" aria-label="حذف الطلب">${I('trash','sm')}حذف</button>`;
   }else if(mode==='driver'){
     if(o.status==='preparing')acts+=`<span class="badge b-amb">المحل يحضّر الطلب</span>`;
     if(o.status==='ready'&&o.driver_id)acts+=`<button class="btn" data-act="status" data-id="${o.id}" data-s="picked_up">استلمته من المحل</button>`;
@@ -645,6 +687,7 @@ function orderCard(o,mode){
     if(o.status==='pending'){acts+=`<button class="btn d sm" data-act="status" data-id="${o.id}" data-s="cancelled">إلغاء الطلب</button>`;
       if(o.restaurants?.phone)acts+=`<a class="btn wa sm" target="_blank" rel="noopener" href="${waLink(o.restaurants.phone,orderText(o))}">${I('chat','sm')}أرسل نسخة للمحل</a>`}
     acts+=phoneBtns(o.restaurants?.phone,'المحل')+phoneBtns(o.drivers?.phone,'الكابتن');
+    if(isDone(o))acts+=`<button class="btn g sm" data-act="hideMyOrder" data-id="${o.id}">${I('trash','sm')}إزالة من قائمتي</button>`;
   }
   return `<div class="ocard ${ui.newIds.has(o.id)?'new':''}"><div class="row"><div class="title">${esc(o.restaurants?.name||'محل')} <span class="mut">#${shortId(o.id)}</span></div><span class="price">${money(totalOf(o))}</span></div>
    ${timeline(o.status)}${!['delivered','cancelled'].includes(o.status)?`<div class="mut" style="text-align:center">الوقت المتوقع ${o.estimated_minutes||35} دقيقة</div>`:''}${itemsList(o)}
@@ -655,7 +698,7 @@ function orderCard(o,mode){
 
 /* ============ طلباتي ============ */
 function viewTrack(){
-  $('#view').innerHTML=`<h2 class="h2">${I('box')}طلباتي</h2>${session.phone?`<p class="mut" style="margin-top:-6px">طلبات الرقم ${esc(session.phone)} تظهر هنا تلقائياً من كل المحلات التي طلبت منها.</p>`:''}<div id="trFilter"></div><div id="trList"></div>
+  $('#view').innerHTML=`<h2 class="h2">${I('box')}طلباتي</h2>${session.phone?`<p class="mut" style="margin-top:-6px">طلبات الرقم ${esc(session.phone)} تظهر هنا تلقائياً من كل المحلات التي طلبت منها.</p>`:''}<div class="acts" style="margin:0 0 8px">${S.myOrders.length?exportBtn('ord-cust'):''}</div><div id="trFilter"></div><div id="trList"></div>
    <details class="card" style="margin-top:14px"><summary class="title" style="cursor:pointer">طلبت من جهاز آخر؟ ابحث برقم الهاتف</summary>
    <div class="row" style="flex-wrap:nowrap;margin-top:12px"><input id="trPhone" type="tel" inputmode="tel" placeholder="07xxxxxxxxx" value="${esc(load('zab_cust',{}).phone||'')}"><button class="btn" data-act="doTrack">بحث</button></div></details>`;
   drawTrack();
@@ -785,11 +828,11 @@ async function viewPanel(){
   const body=$('#panelBody');
   if(ui.panelTab==='orders'){
     const f=ui.orderFilter,list=mine.filter(o=>f==='active'?!['delivered','cancelled'].includes(o.status):['delivered','cancelled'].includes(o.status));
-    body.innerHTML=`<div class="cats flat"><button class="pill ${f==='active'?'on':''}" data-act="ordFilter" data-k="active">النشطة</button><button class="pill ${f==='done'?'on':''}" data-act="ordFilter" data-k="done">المنتهية</button></div>`+(list.map(o=>orderCard(o,'rest')).join('')||empty('box','لا توجد طلبات هنا'));
+    body.innerHTML=`<div class="cats flat"><button class="pill ${f==='active'?'on':''}" data-act="ordFilter" data-k="active">النشطة</button><button class="pill ${f==='done'?'on':''}" data-act="ordFilter" data-k="done">المنتهية</button>${exportBtn('ord-panel')}${f==='done'&&list.length?`<button class="btn d sm" data-act="clearDone" data-k="mine">${I('trash','sm')}حذف كل المنتهية</button>`:''}</div>`+(list.map(o=>orderCard(o,'rest')).join('')||empty('box','لا توجد طلبات هنا'));
   }else if(ui.panelTab==='menu'){
     const {data}=await db.from('menu_items').select('*').eq('restaurant_id',rid).order('created_at',{ascending:false});
     window._menu=data||[];const cats=['all',...new Set(window._menu.map(i=>i.category||'أكلات'))];
-    body.innerHTML=`<div class="row" style="margin-bottom:8px"><div class="cats flat" style="padding:0">${cats.map(c=>`<button class="pill ${ui.cat===c?'on':''}" data-act="setCatPanel" data-k="${esc(c)}">${c==='all'?'الكل':esc(c)}</button>`).join('')}</div><button class="btn pom" data-act="menuForm">${I('plus','sm')}صنف جديد</button></div>
+    body.innerHTML=`<div class="row" style="margin-bottom:8px"><div class="cats flat" style="padding:0">${cats.map(c=>`<button class="pill ${ui.cat===c?'on':''}" data-act="setCatPanel" data-k="${esc(c)}">${c==='all'?'الكل':esc(c)}</button>`).join('')}</div><span class="acts" style="margin:0">${exportBtn('menu')}<button class="btn pom" data-act="menuForm">${I('plus','sm')}صنف جديد</button></span></div>
      <div class="grid">${window._menu.filter(i=>ui.cat==='all'||(i.category||'أكلات')===ui.cat).map(i=>`<div class="dish" style="margin:0"><div class="dish-b"><h3>${esc(i.title)}</h3><div><span class="badge b-blue">${esc(i.category||'أكلات')}</span> <span class="badge ${i.is_available?'b-ok':'b-err'}">${i.is_available?'متاح':'غير متاح'}</span>${offerActive(i)?` <span class="badge offtag">${I('tag','sm')}عرض ${pct(i)}%</span>`:''}</div>${offerActive(i)&&i.offer_ends_at?`<div class="left">${I('clock','sm')}${leftText(i.offer_ends_at)}، السعر السابق ${money(i.old_price)}</div>`:''}
        <div class="dish-f"><label class="mut" style="margin:0;display:flex;align-items:center;gap:6px">السعر<input type="number" min="0" class="qin" value="${i.price}" data-chg="quickPrice" data-id="${i.id}" aria-label="سعر ${esc(i.title)}"></label></div>
        <div class="acts" style="margin:4px 0 0"><button class="btn a sm" data-act="menuForm" data-id="${i.id}">${I('edit','sm')}تعديل</button><button class="btn g sm" data-act="toggleAvail" data-id="${i.id}">${i.is_available?'إخفاء':'إظهار'}</button><button class="btn ${offerActive(i)?'pom':'g'} sm" data-act="offerForm" data-id="${i.id}">${I('tag','sm')}${offerActive(i)?'العرض':'عرض'}</button><button class="btn g sm" data-act="dupItem" data-id="${i.id}" aria-label="نسخ">${I('copy','sm')}</button>${canDeleteMenu()?`<button class="btn d sm" data-act="delMenu" data-id="${i.id}" aria-label="حذف">${I('trash','sm')}</button>`:''}</div></div>
@@ -863,17 +906,17 @@ function viewDriver(){
   const act=mine.filter(o=>['preparing','ready','picked_up'].includes(o.status)),done=mine.filter(o=>['delivered','cancelled'].includes(o.status));
   const on=!!S.meDriver?.is_available;
   $('#view').innerHTML=(drv?`<div class="avail ${on?'on':'off'}"><div><b>${on?'أنت متاح الآن':'أنت مشغول الآن'}</b><span style="opacity:.92;font-size:.88rem">${on?'تستطيع المحلات تعيين طلبات لك':'لن تُعيَّن لك طلبات جديدة'}</span></div><button data-act="setAvail" data-v="${on?'0':'1'}">${on?'أنا مشغول الآن':'أنا متاح الآن'}</button></div>`:'')
-   +`<div class="tabs"><button class="tab ${ui.drvTab==='active'?'on':''}" data-act="drvTab" data-k="active">${I('bike','sm')}طلباتي الحالية (${act.length})</button><button class="tab ${ui.drvTab==='done'?'on':''}" data-act="drvTab" data-k="done">${I('check','sm')}المنتهية</button></div>`
+   +`<div class="tabs"><button class="tab ${ui.drvTab==='active'?'on':''}" data-act="drvTab" data-k="active">${I('bike','sm')}طلباتي الحالية (${act.length})</button><button class="tab ${ui.drvTab==='done'?'on':''}" data-act="drvTab" data-k="done">${I('check','sm')}المنتهية</button>${exportBtn('ord-driver')}</div>`
    +((ui.drvTab==='active'?act:done).map(o=>orderCard(o,'driver')).join('')||empty('bike',ui.drvTab==='active'?'لا توجد طلبات محوّلة إليك':'لا توجد طلبات منتهية','تظهر هنا الطلبات التي يحوّلها لك المحل فقط.'));
 }
 
 /* ============ الإدارة ============ */
-const ADMIN_TABS=[['overview','home','نظرة عامة'],['rests','store','المحلات'],['accounts','key','الحسابات'],['drivers','bike','الكباتن'],['customers','users','الزبائن'],['perms','shield','الصلاحيات'],['audit','list','السجل'],['payouts','money','المستحقات']];
+const ADMIN_TABS=[['overview','home','نظرة عامة'],['rests','store','المحلات'],['accounts','key','الحسابات'],['drivers','bike','الكباتن'],['customers','users','الزبائن'],['perms','shield','الصلاحيات'],['audit','list','السجل'],['payouts','money','المستحقات'],['orders','box','الطلبات']];
 function viewAdmin(){
   if(guard(isAdmin()||perm().can_settings,'هذه الصفحة للإدارة فقط'))return;
   const tabs=ADMIN_TABS.filter(t=>isAdmin()||({rests:perm().can_restaurants_mgmt,drivers:perm().can_drivers_mgmt,customers:perm().can_customers_mgmt,audit:perm().can_audit,accounts:false}[t[0]]??t[0]==='overview'));
   if(!tabs.some(t=>t[0]===ui.adminTab))ui.adminTab=tabs[0][0];
-  $('#view').innerHTML=`<div class="tabs">${tabs.map(([k,ic,l])=>`<button class="tab ${ui.adminTab===k?'on':''}" data-act="adminTab" data-k="${k}">${I(ic,'sm')}${l}${k==='accounts'&&pendingAccts()?`<span class="n">${pendingAccts()}</span>`:''}</button>`).join('')}</div><div id="adminBody"></div>`;
+  $('#view').innerHTML=`<div class="tabs">${tabs.map(([k,ic,l])=>`<button class="tab ${ui.adminTab===k?'on':''}" data-act="adminTab" data-k="${k}">${I(ic,'sm')}${l}${k==='accounts'&&pendingAccts()?`<span class="n">${pendingAccts()}</span>`:''}</button>`).join('')}</div><div id="adminTools" class="acts" style="margin:0 0 10px;justify-content:flex-end">${({overview:'ord-all',orders:'ord-all',rests:'rests',drivers:'drivers',customers:'customers',accounts:'accounts',audit:'audit',payouts:'payouts'})[ui.adminTab]?exportBtn(({overview:'ord-all',orders:'ord-all',rests:'rests',drivers:'drivers',customers:'customers',accounts:'accounts',audit:'audit',payouts:'payouts'})[ui.adminTab]):''}</div><div id="adminBody"></div>`;
   const b=$('#adminBody'),t=ui.adminTab;
   const searchBar=(btn)=>`<div class="row" style="margin-bottom:12px;flex-wrap:nowrap"><label class="search" style="flex:1" for="adminQ">${I('search')}<input id="adminQ" placeholder="بحث" value="${esc(ui.adminQ)}"></label>${btn||''}</div><div id="adminList"></div>`;
   const wire=fn=>{$('#adminQ').addEventListener('input',e=>{ui.adminQ=e.target.value;$('#adminList').innerHTML=fn()});$('#adminList').innerHTML=fn()};
@@ -884,7 +927,10 @@ function viewAdmin(){
     const st=(ic,v,l,c)=>`<div class="stat"><div class="ic" style="background:${c}22;color:${c}">${I(ic)}</div><b>${v}</b><span class="mut">${l}</span></div>`;
     b.innerHTML=`${!S.cols.acct?`<div class="warn">لم يُشغَّل ملف setup-v12.sql بعد، لذلك ميزات الحسابات والموافقات وحقول المحل الجديدة غير مفعلة.</div>`:''}
      <div class="stats">${st('store',S.rests.length,'محل','#067C8A')}${st('user',S.customers.length,'زبون','#2F5BD0')}${st('bike',S.drivers.length,'كابتن','#D17A00')}${st('box',act,'طلب نشط','#C8143F')}${st('bag',today.length,'طلبات اليوم','#8E3BB8')}${st('money',money(sales),'مبيعات مكتملة','#16803F')}</div>
-     <div class="row" style="margin-bottom:10px"><h3 class="h2" style="margin:0">آخر الطلبات</h3><button class="btn g sm" data-act="exportCsv">${I('download','sm')}تصدير الطلبات CSV</button></div>${S.orders.slice(0,6).map(o=>orderCard(o,'rest')).join('')||empty('box','لا توجد طلبات بعد')}`;
+     <div class="row" style="margin-bottom:10px"><h3 class="h2" style="margin:0">آخر الطلبات</h3></div>${S.orders.slice(0,6).map(o=>orderCard(o,'rest')).join('')||empty('box','لا توجد طلبات بعد')}`;
+  }else if(t==='orders'){
+    const f=ui.orderFilter,L=S.orders.filter(o=>f==='all'||(f==='active'?!isDone(o):isDone(o)));
+    b.innerHTML=`<div class="cats flat">${[['active','النشطة'],['done','المنتهية'],['all','الكل']].map(([k,l])=>`<button class="pill ${f===k?'on':''}" data-act="ordFilter" data-k="${k}">${l}</button>`).join('')}${S.orders.some(isDone)?`<button class="btn d sm" data-act="clearDone" data-k="all">${I('trash','sm')}حذف كل المنتهية</button>`:''}</div>`+(L.map(o=>orderCard(o,'rest')).join('')||empty('box','لا توجد طلبات هنا'));
   }else if(t==='rests'){
     b.innerHTML=searchBar(`<button class="btn pom" data-act="restForm">${I('plus','sm')}إضافة</button>`);wire(listRests);
   }else if(t==='drivers'){
@@ -904,7 +950,7 @@ function viewAdmin(){
       $('#adminBody').innerHTML=S.audit.map(l=>`<div class="card row" style="padding:10px 14px;margin-bottom:8px"><div><b>${esc(l.action)}</b> <span class="badge b-blue">${esc(l.entity_type)}</span><div class="mut">${esc(l.details||'')}، ${esc(l.actor_name)}</div></div><span class="mut">${fmtDate(l.created_at)}</span></div>`).join('')||empty('list','لا توجد سجلات')});
   }else if(t==='payouts'){
     b.innerHTML=skeleton();
-    db.from('restaurant_payout_report').select('*').then(({data})=>{if(ui.adminTab!=='payouts')return;
+    db.from('restaurant_payout_report').select('*').then(({data})=>{window._payouts=data||[];if(ui.adminTab!=='payouts')return;
       $('#adminBody').innerHTML=(data||[]).map(r=>`<div class="card"><div class="row"><div class="title">${esc(r.restaurant_name)} <span class="badge b-blue">${r.current_commission_rate}%</span></div><span class="price">${money(r.net_payout_due)}</span></div>
        <div class="mut">طلبات مكتملة: ${r.delivered_orders_count}، المبيعات: ${money(r.gross_sales)}، العمولة: ${money(r.total_commission)}</div></div>`).join('')||empty('money','لا توجد مستحقات بعد')});
   }
@@ -1201,6 +1247,86 @@ async function admRemove(u){
   logAudit('حذف مدير','admin',u,'');toast('تم الحذف');await loadAdmins(pw);
 }
 
+
+/* ===== حذف الطلبات ===== */
+const isDone=o=>['delivered','cancelled'].includes(o.status);
+async function delOrder(id){
+  const o=S.orders.find(x=>x.id===id);if(!o)return;
+  if(!isAdmin()&&!isDone(o))return toast('يمكن حذف الطلبات المنتهية فقط',true);
+  if(!await askConfirm('حذف الطلب',`سيُحذف الطلب #${shortId(id)} نهائياً مع أصنافه، ويؤثر على تقارير المستحقات. صدّر البيانات أولاً إن احتجتها.`,'حذف'))return;
+  closeSheet();const {error}=await db.from('orders').delete().eq('id',id);
+  if(error)return toast('تعذر الحذف: '+error.message,true);
+  S.orders=S.orders.filter(x=>x.id!==id);logAudit('حذف طلب','order',id,o.restaurants?.name||'');toast('تم حذف الطلب');render();
+}
+async function clearDone(scope){
+  const L=S.orders.filter(o=>isDone(o)&&(scope==='all'?isAdmin():o.restaurant_id===activeRestId()));
+  if(!L.length)return toast('لا توجد طلبات منتهية');
+  if(!await askConfirm('حذف كل الطلبات المنتهية',`سيُحذف ${L.length} طلب منتهٍ (مسلّم أو ملغي) نهائياً، ويؤثر على تقارير المستحقات. صدّر البيانات أولاً إن احتجتها.`,'حذف الكل'))return;
+  closeSheet();const ids=L.map(o=>o.id);const {error}=await db.from('orders').delete().in('id',ids);
+  if(error)return toast('تعذر الحذف: '+error.message,true);
+  S.orders=S.orders.filter(o=>!ids.includes(o.id));logAudit('حذف الطلبات المنتهية','order','bulk',ids.length+' طلب');toast('تم حذف '+ids.length+' طلب');render();
+}
+function hideMyOrder(id){
+  myIds=myIds.filter(x=>x!==id);save('zab_orders',myIds);S.myOrders=S.myOrders.filter(o=>o.id!==id);toast('أُزيل الطلب من قائمتك');drawTrack();
+}
+
+/* ===== التصدير: PDF و Word و Excel ===== */
+const stLbl=o=>STATUS[o.status]||o.status;
+const ordRows=L=>L.map(o=>[shortId(o.id),fmtDate(o.created_at),o.restaurants?.name||'',o.customer_name||'',o.customer_phone||'',o.customer_address||'',itemsOf(o).map(x=>x.quantity+'× '+(x.menu_items?.title||'')).join('، '),stLbl(o),o.drivers?.name||'',Number(o.delivery_fee||0),Number(totalOf(o))]);
+const ORD_H=['الرقم','التاريخ','المحل','الزبون','الهاتف','العنوان','الأصناف','الحالة','الكابتن','أجرة التوصيل','الإجمالي'];
+function datasetFor(key){
+  const D=(title,headers,rows,sum=[])=>({title,headers,rows,sum});
+  switch(key){
+    case 'ord-panel':{const rid=activeRestId(),r=S.rests.find(x=>x.id===rid);return D('طلبات '+(r?.name||'المحل'),ORD_H,ordRows(S.orders.filter(o=>o.restaurant_id===rid)),[9,10])}
+    case 'ord-all':return D('كل الطلبات',ORD_H,ordRows(S.orders),[9,10]);
+    case 'ord-driver':return D('طلباتي',ORD_H,ordRows(S.orders.filter(o=>o.driver_id===session.userId)),[9,10]);
+    case 'ord-cust':return D('طلباتي',ORD_H,ordRows(S.myOrders),[9,10]);
+    case 'menu':return D('قائمة المنتجات',['الصنف','التصنيف','الوصف','السعر','السعر السابق','ينتهي العرض','متاح'],(window._menu||[]).map(i=>[i.title,i.category||'',i.description||'',Number(i.price),i.old_price!=null?Number(i.old_price):'',i.offer_ends_at?fmtDate(i.offer_ends_at):'',i.is_available?'نعم':'لا']));
+    case 'rests':return D('المحلات',['الاسم','النوع','الهاتف','العنوان','أجرة التوصيل','العمولة %','الحالة','المسؤول','اسم المستخدم'],S.rests.map(r=>[r.name,r.shop_type||'مطعم',r.phone||'',r.address||'',Number(feeOf(r)),Number(r.commission_rate??0),r.is_open?'مفتوح':'مغلق',r.owner_name||'',r.username||'']));
+    case 'drivers':return D('الكباتن',['الاسم','الهاتف','المركبة','المنطقة','الحالة','اسم المستخدم'],S.drivers.map(d=>[d.name,d.phone||'',d.vehicle_type||'',d.area||'',d.is_available?'متاح':'مشغول',d.username||'']));
+    case 'customers':return D('الزبائن',['الاسم','الهاتف','العنوان','له حساب'],S.customers.map(c=>[c.name,c.phone||'',c.address||'',c.has_account?'نعم':'لا']));
+    case 'accounts':return D('الحسابات',['النوع','الاسم','اسم المستخدم','الحالة'],[...S.rests.filter(r=>r.username).map(r=>['مدير محل',r.name,r.username,ACCT_LBL[acctOf(r)]]),...S.drivers.filter(d=>d.username).map(d=>['كابتن',d.name,d.username,ACCT_LBL[acctOf(d)]])]);
+    case 'audit':return D('سجل العمليات',['التاريخ','المنفّذ','العملية','النوع','التفاصيل'],(S.audit||[]).map(l=>[fmtDate(l.created_at),l.actor_name||'',l.action||'',l.entity_type||'',l.details||'']));
+    case 'payouts':return D('مستحقات المحلات',['المحل','العمولة %','طلبات مكتملة','المبيعات','العمولة','المستحق للمحل'],(window._payouts||[]).map(r=>[r.restaurant_name,Number(r.current_commission_rate),Number(r.delivered_orders_count),Number(r.gross_sales),Number(r.total_commission),Number(r.net_payout_due)]),[2,3,4,5]);
+  }
+  return D('بيانات',[],[]);
+}
+const exportBtn=(key,label='تصدير')=>`<button class="btn g sm" data-act="exportOpen" data-k="${key}">${I('download','sm')}${label}</button>`;
+function exportOpen(key){
+  const d=datasetFor(key);
+  openSheet(`<div class="row" style="margin-bottom:6px"><h3 class="h2" style="margin:0">${I('download')}تصدير: ${esc(d.title)}</h3><button class="btn g sm" data-act="closeSheet" aria-label="إغلاق">${I('x','sm')}</button></div>
+  <p class="mut" style="margin:0">${d.rows.length} سجل. اختر الصيغة المناسبة:</p>
+  <div class="xsheet-b"><button class="btn pom" data-act="exportDo" data-k="${key}" data-f="pdf">PDF</button><button class="btn" data-act="exportDo" data-k="${key}" data-f="word">Word</button><button class="btn" data-act="exportDo" data-k="${key}" data-f="excel">Excel</button><button class="btn x" data-act="exportDo" data-k="${key}" data-f="csv">CSV</button></div>
+  <p class="mut">PDF: ستفتح نافذة طباعة، اختر منها «حفظ كملف PDF».</p>`);
+}
+const xe=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function tableHtml(d,withTotals=true){
+  const sums=d.sum.map(i=>d.rows.reduce((a,r)=>a+(Number(r[i])||0),0));
+  const tr=r=>'<tr>'+r.map(c=>`<td${typeof c==='number'?' x:num':''}>${xe(c)}</td>`).join('')+'</tr>';
+  let foot='';if(withTotals&&d.sum.length&&d.rows.length){const row=d.headers.map((_,i)=>d.sum.includes(i)?sums[d.sum.indexOf(i)]:'');row[0]='المجموع';foot=`<tr class="tot">${row.map(c=>`<td>${xe(c)}</td>`).join('')}</tr>`}
+  return `<table border="1" cellspacing="0" cellpadding="6"><thead><tr>${d.headers.map(h=>`<th>${xe(h)}</th>`).join('')}</tr></thead><tbody>${d.rows.map(tr).join('')}${foot}</tbody></table>`.replace(/ x:num/g,'');
+}
+const exportCss='body{font-family:Tahoma,Arial,sans-serif;direction:rtl;margin:18px}h1{font-size:18px;margin:0 0 4px}p.m{color:#555;margin:0 0 12px;font-size:12px}table{border-collapse:collapse;width:100%;font-size:11px}th{background:#0A2E35;color:#fff}td,th{border:1px solid #999;padding:5px;text-align:right}tr.tot td{font-weight:bold;background:#EEE}';
+function exportDo(key,fmt){
+  const d=datasetFor(key),day=new Date().toISOString().slice(0,10),meta=`زاب دلفري، ${fmtDate(new Date().toISOString())}، ${d.rows.length} سجل`;
+  const doc=`<html dir="rtl" lang="ar" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>${xe(d.title)}</title><style>${exportCss}</style></head><body><h1>${xe(d.title)}</h1><p class="m">${xe(meta)}</p>${tableHtml(d)}`;
+  const dl=(body,type,ext)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([body],{type}));a.download=`zab-${key}-${day}.${ext}`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
+  if(fmt==='pdf'){const w=window.open('','_blank');if(!w)return toast('اسمح بالنوافذ المنبثقة ثم أعد المحاولة',true);w.document.write(doc+'<script>setTimeout(function(){print()},400)<\/script></body></html>');w.document.close()}
+  else if(fmt==='word')dl('\ufeff'+doc+'</body></html>','application/msword;charset=utf-8','doc');
+  else if(fmt==='excel')dl('\ufeff'+doc+'</body></html>','application/vnd.ms-excel;charset=utf-8','xls');
+  else{const rows=[d.headers,...d.rows];dl('\ufeff'+rows.map(r=>r.map(c=>`"${String(c??'').replace(/"/g,'""')}"`).join(',')).join('\n'),'text/csv;charset=utf-8','csv')}
+  logAudit('تصدير بيانات','export',key,fmt);if(fmt!=='pdf'){closeSheet();toast('تم تجهيز الملف')}
+}
+
+/* ===== شاشة الترحيب ===== */
+(function(){
+  const sp=document.getElementById('splash');if(!sp)return;
+  let seen=false;try{seen=sessionStorage.getItem('zab_splash')==='1'}catch{}
+  if(seen){sp.remove();return}
+  const go=()=>{try{sessionStorage.setItem('zab_splash','1')}catch{}sp.classList.add('out');setTimeout(()=>sp.remove(),500);if(!location.hash||location.hash==='#/'||location.hash==='#')location.hash='#/home'};
+  document.getElementById('spGo').addEventListener('click',go);
+  setTimeout(()=>{try{document.getElementById('spGo').focus({preventScroll:true})}catch{}},300);
+})();
 /* ============ توجيه الأحداث ============ */
 const ACT={
   closeSheet,doLogin,logout,openCart,theme:toggleTheme,exportCsv,retry:()=>{S.loaded=false;render();loadAll()},
@@ -1221,6 +1347,7 @@ const ACT={
   custForm:d=>custForm(d.id),saveCust:(d,b)=>saveCust(b),delCust:d=>delCust(d.id),savePerms,
   signType:d=>{ui.signType=d.k;viewSignup()},doSignup:(d,b)=>doSignup(b),
   acctForm,saveAcct:(d,b)=>saveAcct(b),acctSet:d=>acctSet(d.k,d.id,d.s),acctPass:d=>acctPass(d.k,d.id),saveAcctPass:d=>saveAcctPass(d.k,d.id),acctDel:d=>acctDel(d.k,d.id),
+  exportOpen:d=>exportOpen(d.k),exportDo:d=>exportDo(d.k,d.f),delOrder:d=>delOrder(d.id),clearDone:d=>clearDone(d.k),hideMyOrder:d=>hideMyOrder(d.id),
   openBell,bellSound,bellPerm,bellClear,bellGo:d=>bellGo(d.k),setAvail:d=>setAvail(d.v==='1'),assignOpen:d=>assignOpen(d.id),assignTo:d=>assignTo(d.id,d.d),printOrder:d=>printOrder(d.id),
   offerForm:d=>offerForm(d.id),offerPreset:d=>offerPreset(Number(d.h)),saveOffer:d=>saveOffer(d.id),endOffer:d=>endOffer(d.id),dupItem:d=>dupItem(d.id),pick:(d,b)=>pick(b),
   drvTab:d=>{ui.drvTab=d.k;render()},saveAdminProfile,openAdmins,admOpen,admAdd,admRemove:d=>admRemove(d.u)
