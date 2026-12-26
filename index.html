@@ -374,7 +374,9 @@ const BUCKET='zab-images';
 const MENU_CATS=['أكلات','مشروبات','حلويات','منتجات','خدمات'];
 const SHOP_TYPES=['مطعم','مخبز','حلويات','مشروبات','سوبرماركت','خضراوات وفواكه','لحوم ودواجن','صيدلية','عطور','مستحضرات تجميل','ملابس','مكتب موبايلات','أجهزة كهربائية','أدوات منزلية','قرطاسية وكتب','ورود وهدايا','محل'];
 const SHOP_ICON={'مطعم':'utensils','مخبز':'bread','حلويات':'cake','مشروبات':'cup','سوبرماركت':'cart','خضراوات وفواكه':'leaf','لحوم ودواجن':'meat','صيدلية':'pill','عطور':'perfume','مستحضرات تجميل':'sparkle','ملابس':'shirt','مكتب موبايلات':'mobile','أجهزة كهربائية':'plug','أدوات منزلية':'pot','قرطاسية وكتب':'book','ورود وهدايا':'flower','محل':'store'};
-const db=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+/* رمز الجلسة يُرسل مع كل طلب، والخادم هو من يقرر المسموح (setup-v19.sql) */
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:false},global:{fetch:(u,o={})=>{
+  const h=new Headers(o.headers);if(session&&session.token&&String(u).includes('/rest/v1/'))h.set('x-zab-token',session.token);return fetch(u,{...o,headers:h})}}});
 
 const PERM_FIELDS=[['can_directory','تصفح المطاعم'],['can_customer','الطلب'],['can_restaurants_mgmt','إدارة المطاعم'],['can_customers_mgmt','إدارة الزبائن'],['can_drivers_mgmt','إدارة الكباتن'],['can_delivery','التوصيل'],['can_settings','الإعدادات'],['can_delete','الحذف'],['can_audit','التدقيق']];
 const DEFAULT_PERMS=[
@@ -411,8 +413,12 @@ const STEPS=['pending','preparing','ready','picked_up','delivered'];
 const STEP_LBL={pending:'الانتظار',preparing:'التحضير',ready:'جاهز',picked_up:'بالطريق',delivered:'التسليم'};
 const STEP_ICON={pending:'clock',preparing:'pot',ready:'bag',picked_up:'bike',delivered:'check'};
 const STATUS_MSG={preparing:'تم قبول طلبك وبدأ تحضيره.',ready:'طلبك جاهز.',picked_up:'طلبك في الطريق إليك.',delivered:'تم تسليم طلبك، بالهناء والعافية.'};
-const ERRS={INVALID_PHONE:'رقم الهاتف يجب أن يبدأ بـ 077 أو 078 ويتكون من 11 رقماً.',INVALID_ADDRESS:'العنوان لا يقل عن 5 أحرف.',BAD_CREDENTIALS:'الرقم السري الحالي غير صحيح.',CANNOT_REMOVE_SELF:'لا يمكنك حذف حسابك الحالي.',PHONE_TAKEN:'هذا الرقم له حساب بالفعل، سجّل الدخول به.',USERNAME_TAKEN:'اسم المستخدم مستخدم، اختر اسماً آخر.',REST_UNAVAILABLE:'هذا المحل لم يعد متاحاً للتسجيل، ربما أُنشئ له حساب.',INVALID_INPUT:'أكمل الحقول المطلوبة. الرقم السري 4 خانات على الأقل.'};
-const errMsg=e=>{const m=(e&&e.message)||String(e);for(const k in ERRS)if(m.includes(k))return ERRS[k];return m};
+const ERRS={INVALID_PHONE:'رقم الهاتف يجب أن يبدأ بـ 077 أو 078 ويتكون من 11 رقماً.',INVALID_ADDRESS:'العنوان لا يقل عن 5 أحرف.',BAD_CREDENTIALS:'الرقم السري الحالي غير صحيح.',CANNOT_REMOVE_SELF:'لا يمكنك حذف حسابك الحالي.',PHONE_TAKEN:'هذا الرقم له حساب بالفعل، سجّل الدخول به.',USERNAME_TAKEN:'اسم المستخدم مستخدم، اختر اسماً آخر.',REST_UNAVAILABLE:'هذا المحل لم يعد متاحاً للتسجيل، ربما أُنشئ له حساب.',INVALID_INPUT:'أكمل الحقول المطلوبة. الرقم السري 6 خانات على الأقل.',
+ WEAK_PASS:'الرقم السري قصير: 6 خانات على الأقل، ولحساب الإدارة 8 خانات.',NOT_ALLOWED:'هذا الإجراء غير مسموح لحسابك.',BAD_STATUS:'تغيّرت حالة الطلب. حدّث الصفحة وأعد المحاولة.',
+ SHOP_CLOSED:'المحل مغلق حالياً.',ITEM_UNAVAILABLE:'أحد الأصناف لم يعد متاحاً.',PRICE_CHANGED:'تغيّر سعر أحد الأصناف أو أجرة التوصيل. راجع السلة ثم أرسل.',BAD_PAYMENT:'طريقة الدفع لم تعد متاحة، اختر غيرها.',
+ TOO_MANY:'أرسلت طلبات كثيرة خلال وقت قصير. انتظر 10 دقائق.',TOO_LATE:'بدأ المحل بتجهيز طلبك، تواصل معه للإلغاء.'};
+const needV19=e=>/PGRST202|could not find the function/i.test((e&&(e.code+' '+e.message))||'');
+const errMsg=e=>{const m=(e&&e.message)||String(e);if(needV19(e))return 'شغّل ملف setup-v19.sql في Supabase أولاً';for(const k in ERRS)if(m.includes(k))return ERRS[k];return m};
 
 /* ============ الحالة ============ */
 const S={rests:[],drivers:[],customers:[],orders:[],myOrders:[],allItems:[],meDriver:null,alerts:[],perms:JSON.parse(JSON.stringify(DEFAULT_PERMS)),audit:[],cols:{},dcols:{},loaded:false,err:null};
@@ -426,13 +432,13 @@ function save(k,v,sess){try{(sess?sessionStorage:localStorage).setItem(k,JSON.st
 
 /* ============ أدوات ============ */
 const $=s=>document.querySelector(s);
-const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 const AR_D='٠١٢٣٤٥٦٧٨٩',PR_D='۰۱۲۳۴۵۶۷۸۹';
 const normPhone=v=>{let t=String(v||'').replace(/[٠-٩]/g,d=>AR_D.indexOf(d)).replace(/[۰-۹]/g,d=>PR_D.indexOf(d)).replace(/[^\d+]/g,'');if(t.startsWith('+964'))t='0'+t.slice(4);else if(t.startsWith('00964'))t='0'+t.slice(5);else if(t.startsWith('964'))t='0'+t.slice(3);return t};
 const validPhone=v=>/^07[78]\d{8}$/.test(v);
 const validAddr=v=>String(v||'').trim().length>=5;
 const money=n=>Number(n||0).toLocaleString('en-US')+' د.ع';
-const I=(n,c='')=>`<svg class="i ${c}"><use href="#i-${n}"/></svg>`;
+const I=(n,c='')=>`<svg class="i ${c}"><use href="#i-${String(n).replace(/[^a-z-]/g,'')}"/></svg>`;
 const fmtDate=iso=>{if(!iso)return'-';const d=new Date(iso);return isNaN(d)?'-':`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
 const SIGN=['#067C8A','#C8143F','#D17A00','#2F5BD0','#3F8A16','#8E3BB8'];
 const hash=s=>[...String(s)].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7);
@@ -452,7 +458,7 @@ const debounce=(fn,ms)=>{let t;return(...a)=>{clearTimeout(t);t=setTimeout(()=>f
 const withTimeout=(p,ms=12000)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('انتهت مهلة الاتصال')),ms))]);
 const feeOf=r=>Number(r?.delivery_fee??DEFAULT_DELIVERY_FEE);
 const acctOf=r=>r?.account_status||'active';
-const rc=r=>r.brand_color||signOf(r.name);
+const rc=r=>/^#[0-9a-f]{6}$/i.test(r.brand_color||'')?r.brand_color:signOf(r.name);
 const intl=p=>{const d=String(p||'').replace(/\D/g,'');return d.startsWith('964')?d:d.startsWith('0')?'964'+d.slice(1):d};
 const waLink=(p,t)=>`https://wa.me/${intl(p)}${t?'?text='+encodeURIComponent(t):''}`;
 const shortId=id=>String(id).replace(/-/g,'').slice(0,5).toUpperCase();
@@ -467,7 +473,7 @@ function closeSheet(){$('#sheetBg').classList.remove('open');ui.cartOpen=false;w
 $('#sheetBg').addEventListener('click',e=>{if(e.target.id==='sheetBg')closeSheet()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
 function askConfirm(title,msg,yes='تأكيد'){return new Promise(res=>{window._cres=res;openSheet(`<h3 class="h2">${esc(title)}</h3><p class="mut">${esc(msg)}</p><div class="acts" style="justify-content:flex-end"><button class="btn g" data-act="cfm" data-v="0">تراجع</button><button class="btn pom" data-act="cfm" data-v="1">${esc(yes)}</button></div>`)})}
-async function logAudit(action,type,id,details){try{await db.from('audit_logs').insert({actor_role:session.role,actor_name:session.name,action,entity_type:type,entity_id:id?String(id):null,details:details||''})}catch{}}
+async function logAudit(action,type,id,details){if(!session.token)return;try{await db.from('audit_logs').insert({actor_role:session.role,actor_name:session.name,action,entity_type:type,entity_id:id?String(id):null,details:details||''})}catch{}}
 function phoneBtns(phone,label){if(!phone)return'';const c=String(phone).replace(/[^\d+]/g,'');
  return `<a class="btn g sm" href="tel:${c}">${I('phone','sm')}${esc(label)}</a><a class="btn wa sm" target="_blank" rel="noopener" href="${waLink(phone)}">${I('chat','sm')}واتساب</a>`}
 const empty=(icon,title,msg='')=>`<div class="empty">${I(icon)}<b>${title}</b>${msg}</div>`;
@@ -487,27 +493,27 @@ function compressBlob(file,max=900){return new Promise((res,rej)=>{const img=new
 const blobToData=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
 async function uploadImage(file,folder){
   const blob=await compressBlob(file);
-  const path=`${folder}/${Date.now()}-${Math.random().toString(36).slice(2,8)}.jpg`;
-  const {error}=await db.storage.from(BUCKET).upload(path,blob,{contentType:'image/jpeg',cacheControl:'31536000'});
-  if(!error)return db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
-  if(blob.size>200000)throw new Error('تعذر رفع الصورة. شغّل ملف setup-v12.sql لإنشاء مجلد الصور');
+  const t=await db.rpc('zab_upload_ticket',{p_kind:folder==='logos'?'logo':'menu'});if(t.error)throw t.error;
+  const {error}=await db.storage.from(BUCKET).upload(t.data,blob,{contentType:'image/jpeg',cacheControl:'31536000'});
+  if(!error)return db.storage.from(BUCKET).getPublicUrl(t.data).data.publicUrl;
+  if(blob.size>200000)throw new Error('تعذر رفع الصورة: '+error.message);
   return blobToData(blob);
 }
 
 /* ============ تحميل البيانات ============ */
-const ORDER_SEL='*, restaurants(name, phone), drivers(name, phone), order_items(quantity, menu_items(title, price))';
+const ORDER_SEL='*, restaurants(name, phone), drivers(name, phone), order_items(quantity, unit_price, item_title)';
 const ORDER_SEL_LITE='*, restaurants(name, phone), drivers(name, phone)';
 async function selOrders(q){let r=await q(ORDER_SEL);if(r.error)r=await q(ORDER_SEL_LITE);return r}
-const BASE='id,name,phone,address,username,commission_rate,is_open';
+const BASE='id,name,phone,address,is_open';
 const REST_SELS=[
- [BASE+',shop_type,delivery_fee,logo_url,owner_name,owner_phone,description,opening_hours,account_status,brand_color,brand_icon,pay_methods',{type:1,fee:1,logo:1,owner:1,acct:1,brand:1,pay:1}],
- [BASE+',shop_type,delivery_fee,logo_url,owner_name,owner_phone,description,opening_hours,account_status,brand_color,brand_icon',{type:1,fee:1,logo:1,owner:1,acct:1,brand:1}],
- [BASE+',shop_type,delivery_fee,logo_url,owner_name,owner_phone,description,opening_hours,account_status',{type:1,fee:1,logo:1,owner:1,acct:1}],
+ [BASE+',shop_type,delivery_fee,logo_url,description,opening_hours,account_status,brand_color,brand_icon,pay_methods',{type:1,fee:1,logo:1,owner:1,acct:1,brand:1,pay:1}],
+ [BASE+',shop_type,delivery_fee,logo_url,description,opening_hours,account_status,brand_color,brand_icon',{type:1,fee:1,logo:1,owner:1,acct:1,brand:1}],
+ [BASE+',shop_type,delivery_fee,logo_url,description,opening_hours,account_status',{type:1,fee:1,logo:1,owner:1,acct:1}],
  [BASE+',shop_type,delivery_fee,logo_url',{type:1,fee:1,logo:1}],[BASE+',shop_type',{type:1}],[BASE,{}]];
-const DRV_SELS=[['id,name,phone,vehicle_type,username,is_available,area,notes,account_status',{acct:1}],['id,name,phone,vehicle_type,username,is_available',{}]];
+const DRV_SELS=[['id,name,phone,vehicle_type,is_available,area,account_status',{acct:1}],['id,name,phone,vehicle_type,is_available',{}]];
 async function loadRests(){
   let last;for(const [sel,cols] of REST_SELS){const r=await withTimeout(db.from('restaurants').select(sel).order('name'));
-    if(!r.error){S.rests=r.data||[];S.cols=cols;return}last=r.error}throw last;
+    if(!r.error){S.rests=r.data||[];S.cols=cols;mergePriv();return}last=r.error}throw last;
 }
 async function loadPerms(){try{const r=await db.from('role_permissions').select('*');if(!r.error&&r.data&&r.data.length)S.perms=DEFAULT_PERMS.map(d=>({...d,...(r.data.find(x=>x.role_key===d.role_key)||{})}))}catch{}}
 async function loadAllItems(){
@@ -516,33 +522,49 @@ async function loadAllItems(){
   if(r.error)r=await db.from('menu_items').select('id,restaurant_id,title,description,price,image_url,category').eq('is_available',true).limit(1500);
   S.allItems=r.data||[];
 }
+/* الحقول الخاصة (اسم المستخدم، العمولة، المسؤول) تأتي من الخادم للمخوّلين فقط */
+function mergePriv(){const P=S.priv;if(!P)return;const mix=(L,X)=>(X||[]).forEach(x=>{const r=L.find(y=>y.id===x.id);if(r)Object.assign(r,x)});mix(S.rests,P.rests);mix(S.drivers,P.drivers)}
+async function loadMe(){
+  if(session.role==='customer'&&!session.userId){S.priv=null;return true}
+  const {data,error}=await db.rpc('zab_me');if(error)throw new Error(errMsg(error));
+  if(data.role!==session.role||String(data.uid)!==String(session.userId)){forceLogout('انتهت الجلسة أو أُوقف الحساب. سجّل الدخول من جديد');return false}
+  S.priv=data;mergePriv();return true;
+}
+const DONE_IN='(delivered,cancelled)';
+const scopeOrders=q=>session.role==='restaurant'?q.eq('restaurant_id',session.userId):session.role==='driver'?q.eq('driver_id',session.userId):q;
+/* كل الطلبات على دفعات، للتصدير الكامل */
+async function fetchAllOrders(){
+  const out=[];for(let i=0;i<200;i++){const r=await selOrders(sel=>scopeOrders(db.from('orders').select(sel)).order('created_at',{ascending:false}).order('id').range(i*500,i*500+499));
+    if(r.error)throw r.error;out.push(...r.data);if(r.data.length<500)break}
+  return [...new Map(out.map(o=>[o.id,o])).values()];
+}
 async function loadStaffData(){
   const role=session.role,uid=session.userId;
   if(['admin','restaurant','driver'].includes(role)){
-    const r=await selOrders(sel=>{let q=db.from('orders').select(sel).order('created_at',{ascending:false}).limit(300);
-      if(role==='restaurant')q=q.eq('restaurant_id',uid);if(role==='driver')q=q.eq('driver_id',uid);return q});
-    S.orders=r.data||[];
+    const base=sel=>scopeOrders(db.from('orders').select(sel)).order('created_at',{ascending:false});
+    const [a,d]=await Promise.all([selOrders(sel=>base(sel).not('status','in',DONE_IN).limit(1000)),selOrders(sel=>base(sel).in('status',['delivered','cancelled']).limit(300))]);
+    if(a.error||d.error)throw(a.error||d.error);
+    S.orders=[...new Map([...a.data,...d.data].map(o=>[o.id,o])).values()].sort((x,y)=>new Date(y.created_at)-new Date(x.created_at));
   }else S.orders=[];
   if(role==='driver'){const r=await db.from('drivers').select('id,name,phone,vehicle_type,is_available').eq('id',uid).maybeSingle();S.meDriver=r.data||null}
   if(role==='admin'||role==='restaurant'){for(const [sel,c] of DRV_SELS){const r=await db.from('drivers').select(sel).order('name');if(!r.error){S.drivers=r.data||[];S.dcols=c;break}}}else S.drivers=[];
   if(role==='admin'){let r=await db.from('customers').select('id,name,phone,address,created_at,has_account').order('created_at',{ascending:false});
-    if(r.error)r=await db.from('customers').select('id,name,phone,address,created_at').order('created_at',{ascending:false});S.customers=r.data||[]}else S.customers=[];
+    if(r.error)r=await db.from('customers').select('id,name,phone,address,created_at').order('created_at',{ascending:false});S.customers=r.data||[];const st=await db.rpc('zab_stats');S.stats=st.error?null:st.data}else S.customers=[];
+  mergePriv();
 }
 async function loadMyOrders(){
-  const list=[];
-  if(myIds.length){const r=await selOrders(sel=>db.from('orders').select(sel).in('id',myIds));if(!r.error)(r.data||[]).forEach(o=>list.push(o))}
-  if(session.phone){const r=await selOrders(sel=>db.from('orders').select(sel).eq('customer_phone',session.phone).order('created_at',{ascending:false}).limit(60));if(!r.error)(r.data||[]).forEach(o=>{if(!list.some(x=>x.id===o.id))list.push(o)})}
-  S.myOrders=list.sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+  if(!myIds.length&&!(session.role==='customer'&&session.userId)){S.myOrders=[];return}
+  const r=await db.rpc('my_orders',{p_ids:myIds});if(r.error)throw new Error(errMsg(r.error));S.myOrders=r.data||[];
 }
 function checkSession(){
   if(session.role==='restaurant'){const r=S.rests.find(x=>x.id===session.userId);
     if(!r||(S.cols.acct&&acctOf(r)!=='active')){forceLogout('تم إيقاف حساب المحل أو حذفه');return false}}
   return true;
 }
-function forceLogout(msg){session={role:'customer',userId:null,name:'زائر'};save('zab_session',session,true);S.orders=[];S.drivers=[];S.customers=[];location.hash='#/home';toast(msg,true)}
+function forceLogout(msg){S.priv=null;S.stats=null;session={role:'customer',userId:null,name:'زائر'};save('zab_session',session,true);S.orders=[];S.drivers=[];S.customers=[];S.myOrders=[];S.alerts=[];location.hash='#/home';render();toast(msg,true)}
 async function loadAll(){
   S.err=null;
-  try{await Promise.all([loadRests(),loadPerms(),loadAllItems()]);if(checkSession()){await Promise.all([loadStaffData(),loadMyOrders()]);checkAlerts()}setConn(true)}
+  try{await Promise.all([loadRests(),loadPerms(),loadAllItems()]);if(checkSession()&&await loadMe()){await Promise.all([loadStaffData(),loadMyOrders()]);checkAlerts()}setConn(true)}
   catch(e){S.err=e.message||'تعذر الاتصال بالخادم';setConn(false)}
   S.loaded=true;render();
 }
@@ -736,21 +758,14 @@ async function submitOrder(btn){
     const changed=await validateCart();
     if(changed.length){save('zab_cart',cart);if(!cartCount()){cart={restId:null,lines:{}};save('zab_cart',cart);closeSheet();render()}else openCart();return toast('تحديث على السلة: '+changed.join('، ')+'. راجع الطلب ثم أرسله.',true)}
     const delivery_fee=pickup?0:feeOf(r);
-    const payload={restaurant_id:cart.restId,status:'pending',delivery_fee,customer_name,customer_phone,customer_address,notes,estimated_minutes:pickup?20:35,order_type:pickup?'pickup':'delivery',payment_method:payMethod,payment_status:pidx>=0?'claimed':'none',payment_ref:pidx>=0?payRef:null};
-    let ins=await db.from('orders').insert(payload).select().single();
-    if(ins.error&&/order_type|payment_/.test(ins.error.message||'')){delete payload.order_type;delete payload.payment_method;delete payload.payment_status;delete payload.payment_ref;if(pidx>=0)payload.notes=('[دفع '+payMethod+'، العملية: '+payRef+'] '+(payload.notes||'')).trim();ins=await db.from('orders').insert(payload).select().single()}
-    const {data:order,error}=ins;
-    if(error)throw error;
-    const rows=Object.entries(cart.lines).map(([menu_item_id,l])=>({order_id:order.id,menu_item_id,quantity:l.q}));
-    const {error:ie}=await db.from('order_items').insert(rows);
-    if(ie){await db.from('orders').delete().eq('id',order.id);throw ie}
-    try{const ex=await db.from('customers').select('id').eq('phone',customer_phone).limit(1);if(!ex.error&&!(ex.data||[]).length&&!pickup)await db.from('customers').insert({name:customer_name,phone:customer_phone,address:customer_address})}catch{}
+    const {data:order,error}=await db.rpc('place_order',{p:{restaurant_id:cart.restId,items:Object.entries(cart.lines).map(([id,l])=>({id,q:l.q})),customer_name,customer_phone,customer_address,notes,
+      order_type:pickup?'pickup':'delivery',payment_method:payMethod,payment_ref:payRef||null,expected_total:cartTotal()+delivery_fee}});
+    if(error){if(/PRICE_CHANGED|SHOP_CLOSED|BAD_PAYMENT/.test(error.message)){await loadRests();if(ui.cartOpen)openCart()}throw error}
     save('zab_cust',{name:customer_name,phone:customer_phone,address:pickup?(load('zab_cust',{}).address||''):customer_address});
     myIds=[order.id,...myIds].slice(0,40);save('zab_orders',myIds);
-    logAudit('إنشاء طلب','order',order.id,'الزبون: '+customer_name);
     cart={restId:null,lines:{}};save('zab_cart',cart);closeSheet();
     toast('وصل طلبك إلى المحل');await loadMyOrders();ui.trRest='all';location.hash='#/track';render();
-  }catch(e){btn.disabled=false;btn.textContent='إرسال الطلب';toast('تعذر إرسال الطلب: '+errMsg(e)+'. حاول مرة أخرى.',true)}
+  }catch(e){btn.disabled=false;btn.textContent='إرسال الطلب';toast('لم يُرسل الطلب. '+errMsg(e),true)}
 }
 
 /* ============ الطلبات ============ */
@@ -760,9 +775,10 @@ function timeline(st,pk){
   return `<div class="tl">${STP.map((s,i)=>`<div class="tl-s ${st==='delivered'||i<idx?'done':i===idx?'cur':''}"><div class="c">${I(STEP_ICON[s],'sm')}</div>${STEP_LBL[s]}</div>`).join('')}</div>`;
 }
 const itemsOf=o=>(o.order_items||[]);
-const itemsList=o=>itemsOf(o).length?`<div class="items">${itemsOf(o).map(x=>`<div class="line"><span>${x.quantity}× ${esc(x.menu_items?.title||'صنف')}</span></div>`).join('')}</div>`:'';
-const totalOf=o=>o.grand_total??(itemsOf(o).reduce((a,x)=>a+x.quantity*Number(x.menu_items?.price||0),0)+Number(o.delivery_fee||0));
-function orderText(o){return `طلب جديد #${shortId(o.id)} من زاب دلفري\n${itemsOf(o).map(x=>`${x.quantity}× ${x.menu_items?.title||'صنف'}`).join('\n')}\nالنوع: ${isPickup(o)?'استلام من المحل':'توصيل'}\nالإجمالي: ${money(totalOf(o))}\nالاسم: ${o.customer_name}\nالهاتف: ${o.customer_phone}\nالعنوان: ${o.customer_address}${o.notes?'\nملاحظة: '+o.notes:''}`}
+const itTitle=x=>x.item_title||'صنف';
+const itemsList=o=>itemsOf(o).length?`<div class="items">${itemsOf(o).map(x=>`<div class="line"><span>${x.quantity}× ${esc(itTitle(x))}</span></div>`).join('')}</div>`:'';
+const totalOf=o=>o.grand_total??(itemsOf(o).reduce((a,x)=>a+x.quantity*Number(x.unit_price||0),0)+Number(o.delivery_fee||0));
+function orderText(o){return `طلب جديد #${shortId(o.id)} من زاب دلفري\n${itemsOf(o).map(x=>`${x.quantity}× ${itTitle(x)}`).join('\n')}\nالنوع: ${isPickup(o)?'استلام من المحل':'توصيل'}\nالإجمالي: ${money(totalOf(o))}\nالاسم: ${o.customer_name}\nالهاتف: ${o.customer_phone}\nالعنوان: ${o.customer_address}${o.notes?'\nملاحظة: '+o.notes:''}`}
 function orderCard(o,mode){
   let acts='';
   if(mode==='rest'){
@@ -799,15 +815,18 @@ function orderCard(o,mode){
 /* ============ طلباتي ============ */
 function viewTrack(){
   $('#view').innerHTML=`<h2 class="h2">${I('box')}طلباتي</h2>${session.phone?`<p class="mut" style="margin-top:-6px">طلبات الرقم ${esc(session.phone)} تظهر هنا تلقائياً من كل المحلات التي طلبت منها.</p>`:''}<div class="acts" style="margin:0 0 8px">${S.myOrders.length?exportBtn('ord-cust'):''}</div><div id="trFilter"></div><div id="trList"></div>
-   <details class="card" style="margin-top:14px"><summary class="title" style="cursor:pointer">طلبت من جهاز آخر؟ ابحث برقم الهاتف</summary>
-   <div class="row" style="flex-wrap:nowrap;margin-top:12px"><input id="trPhone" type="tel" inputmode="tel" placeholder="07xxxxxxxxx" value="${esc(load('zab_cust',{}).phone||'')}"><button class="btn" data-act="doTrack">بحث</button></div></details>`;
+   <details class="card" style="margin-top:14px"><summary class="title" style="cursor:pointer">طلبت من جهاز آخر؟ أضف طلبك هنا</summary><p class="mut" style="margin:8px 0 0">لحماية خصوصيتك نحتاج رقم الهاتف ورقم الطلب (5 رموز تظهر بعد # في الطلب أو الوصل).</p>
+   <div class="row" style="flex-wrap:nowrap;margin-top:12px"><input id="trPhone" type="tel" inputmode="tel" placeholder="07xxxxxxxxx" aria-label="رقم الهاتف" value="${esc(load('zab_cust',{}).phone||'')}"><input id="trCode" dir="ltr" placeholder="رقم الطلب" aria-label="رقم الطلب" maxlength="6" style="max-width:120px" autocomplete="off"><button class="btn" data-act="doTrack">بحث</button></div></details>`;
   drawTrack();
 }
 async function doTrack(){
-  const phone=($('#trPhone')?.value||'').trim();if(!phone)return toast('اكتب رقم الهاتف',true);
-  const r=await selOrders(sel=>db.from('orders').select(sel).eq('customer_phone',phone).order('created_at',{ascending:false}).limit(20));
-  if(r.error)return toast('تعذر الجلب: '+r.error.message,true);
-  (r.data||[]).forEach(o=>{if(!myIds.includes(o.id))myIds.push(o.id)});save('zab_orders',myIds);await loadMyOrders();drawTrack();
+  const phone=normPhone($('#trPhone')?.value),code=($('#trCode')?.value||'').replace('#','').trim();
+  if(!validPhone(phone))return toast('اكتب رقم الهاتف كاملاً (11 رقماً)',true);if(code.length!==5)return toast('اكتب رقم الطلب: 5 رموز',true);
+  const {data,error}=await db.rpc('track_order',{p_phone:phone,p_code:code});
+  if(error)return toast('تعذر البحث: '+errMsg(error),true);
+  if(data&&data.locked)return toast('محاولات كثيرة. حاول بعد ساعة.',true);
+  if(!data)return toast('لا يوجد طلب بهذا الهاتف ورقم الطلب',true);
+  if(!myIds.includes(data.id))myIds=[data.id,...myIds].slice(0,40);save('zab_orders',myIds);await loadMyOrders();ui.trRest='all';render();toast('أُضيف الطلب إلى قائمتك');
 }
 function drawTrack(){
   const el=$('#trList');if(!el)return;
@@ -835,24 +854,26 @@ function viewMe(){
   }
 }
 async function doLogin(){
-  const role=$('#lgRole').value,u=$('#lgUser').value.trim(),p=$('#lgPass').value.trim();
+  const role=$('#lgRole').value,p=$('#lgPass').value.trim();let u=$('#lgUser').value.trim();if(role==='customer')u=normPhone(u);
   if(!u||!p)return toast('اكتب البيانات المطلوبة',true);
   const {data,error}=await db.rpc('app_login',{p_role:role,p_user:u,p_pass:p});
-  if(error)return toast(/function|PGRST202/i.test(error.message+error.code)?'شغّل ملف setup-v12.sql في Supabase أولاً':'تعذر الدخول: '+error.message,true);
+  if(error)return toast(/function|PGRST202/i.test(error.message+error.code)?'شغّل ملف setup-v19.sql في Supabase أولاً':'تعذر الدخول: '+error.message,true);
+  if(data&&data.locked)return toast('محاولات كثيرة خاطئة. انتظر 15 دقيقة ثم أعد المحاولة.',true);
   if(!data||!data.id)return toast('بيانات الدخول غير صحيحة',true);
   if(data.status==='pending')return toast('حسابك قيد المراجعة. سيُفعَّل بعد موافقة الإدارة.',true);
   if(data.status==='suspended')return toast('تم إيقاف هذا الحساب. تواصل مع الإدارة.',true);
   startSession(role,data);
 }
 async function startSession(role,data){
-  session={role,userId:data.id,name:data.name||'مستخدم'};if(role==='customer'){session.phone=data.phone;session.address=data.address}
+  session={role,userId:data.id,name:data.name||'مستخدم',token:data.token};if(role==='customer'){session.phone=data.phone;session.address=data.address}
   save('zab_session',session,true);logAudit('تسجيل دخول','session',session.userId,session.name);toast('أهلاً '+session.name);
   S.loaded=false;render();await loadAll();location.hash={restaurant:'#/panel',driver:'#/driver',admin:'#/admin',customer:'#/home'}[role];
 }
 async function logout(){
-  logAudit('تسجيل خروج','session',session.userId,session.name);
+  await logAudit('تسجيل خروج','session',session.userId,session.name);try{await db.rpc('zab_logout')}catch{}
+  S.priv=null;S.stats=null;S.alerts=[];
   session={role:'customer',userId:null,name:'زائر'};save('zab_session',session,true);
-  S.orders=[];S.drivers=[];S.customers=[];S.myOrders=[];await loadMyOrders();location.hash='#/home';render();toast('تم تسجيل الخروج');
+  S.orders=[];S.drivers=[];S.customers=[];S.myOrders=[];try{await loadMyOrders()}catch{}location.hash='#/home';render();toast('تم تسجيل الخروج');
 }
 
 /* ============ إنشاء حساب ============ */
@@ -863,14 +884,14 @@ async function viewSignup(){
    <div class="tabs">${types.map(([k,ic,l])=>`<button class="tab ${t===k?'on':''}" data-act="signType" data-k="${k}">${I(ic,'sm')}${l}</button>`).join('')}</div>
    <div class="card" style="max-width:560px" id="signBox">${skeleton()}</div>`;
   const box=$('#signBox');
-  const cred=(userLabel,userPh='')=>`<div><label for="sg_user">${userLabel} *</label><input id="sg_user" autocomplete="username" placeholder="${userPh}"></div><div><label for="sg_pass">الرقم السري * (4 خانات فأكثر)</label><input id="sg_pass" type="password" autocomplete="new-password"></div>`;
+  const cred=(userLabel,userPh='')=>`<div><label for="sg_user">${userLabel} *</label><input id="sg_user" autocomplete="username" placeholder="${userPh}"></div><div><label for="sg_pass">الرقم السري * (6 خانات فأكثر)</label><input id="sg_pass" type="password" autocomplete="new-password"></div>`;
   if(t==='customer'){
     box.innerHTML=`<div class="fgrid"><div><label for="sg_name">الاسم *</label><input id="sg_name" autocomplete="name"></div><div><label for="sg_phone">رقم الهاتف * (اسم الدخول)</label><input id="sg_phone" type="tel" inputmode="tel" placeholder="07xxxxxxxxx"></div>
-     <div class="full"><label for="sg_addr">العنوان وأقرب نقطة دالة</label><input id="sg_addr"></div><div class="full"><label for="sg_pass">الرقم السري * (4 خانات فأكثر)</label><input id="sg_pass" type="password" autocomplete="new-password"></div></div>
+     <div class="full"><label for="sg_addr">العنوان وأقرب نقطة دالة</label><input id="sg_addr"></div><div class="full"><label for="sg_pass">الرقم السري * (6 خانات فأكثر)</label><input id="sg_pass" type="password" autocomplete="new-password"></div></div>
      <p class="mut">بحسابك ترى كل طلباتك من كل المحلات على أي جهاز.</p><button class="btn pom block" data-act="doSignup">إنشاء الحساب</button>`;
   }else if(t==='restaurant'){
     if(ui.signRests===null){const {data,error}=await db.rpc('list_signup_restaurants');ui.signRests=error?'err':(data||[])}
-    if(ui.signRests==='err'){box.innerHTML=`<div class="warn">ميزة إنشاء الحسابات تحتاج تشغيل ملف setup-v12.sql في Supabase.</div>`;return}
+    if(ui.signRests==='err'){box.innerHTML=`<div class="warn">ميزة إنشاء الحسابات تحتاج تشغيل ملف setup-v19.sql في Supabase.</div>`;return}
     if(!ui.signRests.length){box.innerHTML=empty('store','لا توجد محلات بانتظار حساب','تضيف الإدارة المحل أولاً بكل بياناته، ثم يظهر هنا لإنشاء حسابه. تواصل مع الإدارة لإضافة محلك.');return}
     box.innerHTML=`<p class="mut" style="margin-top:0">اختر محلك من القائمة. تُضاف المحلات من الإدارة أولاً، وبعد تسجيلك تراجع الإدارة الطلب وتفعّل الحساب.</p><div class="fgrid">
      <div class="full"><label for="sg_rest">المحل *</label><select id="sg_rest"><option value="">اختر المحل</option>${ui.signRests.map(r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}</select></div>
@@ -888,16 +909,16 @@ async function doSignup(btn){
   btn.disabled=true;
   try{
     if(t==='customer'){
-      if(!g('sg_name')||!/^[0-9+\s-]{9,15}$/.test(g('sg_phone'))||g('sg_pass').length<4)throw new Error('أكمل الاسم ورقم هاتف صحيح ورقماً سرياً من 4 خانات');
+      if(!g('sg_name')||!/^[0-9+\s-]{9,15}$/.test(g('sg_phone'))||g('sg_pass').length<6)throw new Error('أكمل الاسم ورقم هاتف صحيح ورقماً سرياً من 6 خانات');
       const {data,error}=await db.rpc('signup_customer',{p_name:g('sg_name'),p_phone:g('sg_phone'),p_pass:g('sg_pass'),p_address:g('sg_addr')});if(error)throw error;
       save('zab_cust',{name:data.name,phone:data.phone,address:data.address||''});await startSession('customer',data);return;
     }
     if(t==='restaurant'){
-      if(!g('sg_rest')||!g('sg_name')||!g('sg_user')||g('sg_pass').length<4)throw new Error('اختر المحل وأكمل الحقول المطلوبة');
+      if(!g('sg_rest')||!g('sg_name')||!g('sg_user')||g('sg_pass').length<6)throw new Error('اختر المحل وأكمل الحقول المطلوبة');
       const {error}=await db.rpc('signup_restaurant',{p_restaurant_id:g('sg_rest'),p_user:g('sg_user'),p_pass:g('sg_pass'),p_owner:g('sg_name'),p_owner_phone:g('sg_phone')});if(error)throw error;
       ui.signRests=null;
     }else{
-      if(!g('sg_name')||!g('sg_phone')||!g('sg_user')||g('sg_pass').length<4)throw new Error('أكمل الحقول المطلوبة');
+      if(!g('sg_name')||!g('sg_phone')||!g('sg_user')||g('sg_pass').length<6)throw new Error('أكمل الحقول المطلوبة');
       const {error}=await db.rpc('signup_driver',{p_name:g('sg_name'),p_phone:g('sg_phone'),p_vehicle:g('sg_vehicle'),p_area:g('sg_area'),p_notes:g('sg_notes'),p_user:g('sg_user'),p_pass:g('sg_pass')});if(error)throw error;
     }
     $('#signBox').innerHTML=`<div class="empty">${I('check')}<b>وصل طلبك</b>ستراجعه الإدارة وتفعّل حسابك، ثم تدخل من صفحة تسجيل الدخول.<div class="acts" style="justify-content:center"><a class="btn" href="#/me">تسجيل الدخول</a></div></div>`;
@@ -972,38 +993,49 @@ async function saveMenu(btn){
 }
 async function quickPrice(id,v){
   const price=Number(v);if(!(price>=0)||v==='')return toast('أدخل سعراً صحيحاً',true);
-  const {error}=await db.from('menu_items').update({price}).eq('id',id);if(error)return toast('تعذر الحفظ: '+error.message,true);
+  const {error}=await db.from('menu_items').update({price}).eq('id',id);if(error)return toast('تعذر الحفظ: '+errMsg(error),true);
   delete menuCache[activeRestId()];logAudit('تعديل سعر','menu_item',id,String(price));toast('تم تحديث السعر');
 }
 async function toggleAvail(id){const it=(window._menu||[]).find(x=>x.id===id);if(!it)return;
-  const {error}=await db.from('menu_items').update({is_available:!it.is_available}).eq('id',id);if(error)return toast('خطأ: '+error.message,true);delete menuCache[activeRestId()];render()}
+  const {error}=await db.from('menu_items').update({is_available:!it.is_available}).eq('id',id);if(error)return toast('خطأ: '+errMsg(error),true);delete menuCache[activeRestId()];render()}
 async function saveFee(id){const fee=Number($('#quickFee').value);if(!(fee>=0))return toast('أدخل مبلغاً صحيحاً',true);
-  const {error}=await db.from('restaurants').update({delivery_fee:fee}).eq('id',id);if(error)return toast('تعذر الحفظ: '+error.message,true);
+  const {error}=await db.from('restaurants').update({delivery_fee:fee}).eq('id',id);if(error)return toast('تعذر الحفظ: '+errMsg(error),true);
   const r=S.rests.find(x=>x.id===id);if(r)r.delivery_fee=fee;logAudit('تعديل أجرة التوصيل','restaurant',id,String(fee));toast('تم حفظ أجرة التوصيل')}
 async function delMenu(id){
   const it=(window._menu||[]).find(x=>x.id===id);if(!await askConfirm('حذف صنف',`سيُحذف "${it?.title||''}" نهائياً.`,'حذف'))return;closeSheet();
-  const {error}=await db.from('menu_items').delete().eq('id',id);if(error)return toast('تعذر الحذف: '+error.message,true);
+  const {error}=await db.from('menu_items').delete().eq('id',id);if(error)return toast('تعذر الحذف: '+errMsg(error),true);
   logAudit('حذف صنف','menu_item',id,it?.title);delete menuCache[activeRestId()];toast('تم الحذف');render();
 }
 async function toggleOpen(id){
   const r=S.rests.find(x=>x.id===id);const {error}=await db.from('restaurants').update({is_open:!r.is_open}).eq('id',id);
-  if(error)return toast('خطأ: '+error.message,true);logAudit(r.is_open?'إغلاق محل':'فتح محل','restaurant',id,r.name);r.is_open=!r.is_open;render();
+  if(error)return toast('خطأ: '+errMsg(error),true);logAudit(r.is_open?'إغلاق محل':'فتح محل','restaurant',id,r.name);r.is_open=!r.is_open;render();
 }
 
 /* ============ عمليات الطلبات ============ */
 async function setStatus(id,status){
   if(status==='cancelled'){if(!await askConfirm('إلغاء الطلب','لا يمكن التراجع عن الإلغاء.','إلغاء الطلب'))return;closeSheet()}
-  const {error}=await db.from('orders').update({status}).eq('id',id);if(error)return toast('خطأ: '+error.message,true);
+  const byCust=status==='cancelled'&&!S.orders.some(o=>o.id===id);
+  const {data,error}=byCust?await db.rpc('cancel_my_order',{p_id:id}):await db.from('orders').update({status}).eq('id',id).select('id');
+  if(error||(!byCust&&!data.length)){toast(error?errMsg(error):'لم تتغيّر الحالة. حدّث الصفحة.',true);return softRefresh()}
   logAudit('تغيير حالة طلب','order',id,STATUS[status]);toast('تم تحديث الحالة');await softRefresh();
 }
-async function softRefresh(){try{await Promise.all([loadStaffData(),loadMyOrders()]);checkAlerts();setConn(true)}catch{setConn(false)}
-  if(!$('#sheetBg').classList.contains('open')){const pg=location.hash.split('/')[1]||'home';if(['track','panel','driver','admin'].includes(pg))render();else renderNav()}else renderNav()}
-async function claimOrder(id){
-  const {data,error}=await db.from('orders').update({driver_id:session.userId}).eq('id',id).is('driver_id',null).select('id');
-  if(error)return toast('خطأ: '+error.message,true);if(!data?.length)toast('سبقك كابتن آخر إلى هذا الطلب',true);else{logAudit('استلام طلب','order',id,session.name);toast('الطلب لك الآن')}softRefresh();
+/* إعادة الرسم مع الحفاظ على ما يكتبه المستخدم الآن */
+function renderKeep(){
+  const v=$('#view'),a=document.activeElement,inView=a&&v.contains(a)&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName);
+  if(inView&&!a.id){renderNav();return}
+  const keep=[...v.querySelectorAll('input[id],textarea[id]')].filter(e=>e.type!=='file'&&e.value!==e.defaultValue).map(e=>[e.id,e.value]);
+  const fid=inView?a.id:null;let pos=null;try{pos=inView?[a.selectionStart,a.selectionEnd]:null}catch{}
+  const open=!!v.querySelector('details[open]'),y=window.scrollY;
+  render();
+  keep.forEach(([id,val])=>{const e=document.getElementById(id);if(e)e.value=val});
+  if(open)v.querySelector('details')?.setAttribute('open','');
+  if(fid){const e=document.getElementById(fid);if(e){e.focus({preventScroll:true});try{if(pos&&pos[0]!=null)e.setSelectionRange(pos[0],pos[1])}catch{}}}
+  window.scrollTo(0,y);
 }
-async function assignDriver(id,did){const {error}=await db.from('orders').update({driver_id:did||null}).eq('id',id);if(error)return toast('خطأ: '+error.message,true);logAudit('إسناد كابتن','order',id,did||'إلغاء');toast('تم التعيين');softRefresh()}
-async function setEta(id){const v=Number($('#eta-'+id).value||35);const {error}=await db.from('orders').update({estimated_minutes:v}).eq('id',id);if(error)return toast('خطأ: '+error.message,true);toast('تم تحديث الوقت');softRefresh()}
+async function softRefresh(){try{if(!await loadMe())return;await Promise.all([loadStaffData(),loadMyOrders()]);checkAlerts();setConn(true)}catch{setConn(false)}
+  if(!$('#sheetBg').classList.contains('open')){const pg=location.hash.split('/')[1]||'home';if(['track','panel','driver','admin'].includes(pg))renderKeep();else renderNav()}else renderNav()}
+async function assignDriver(id,did){const {error}=await db.from('orders').update({driver_id:did||null}).eq('id',id);if(error)return toast('خطأ: '+errMsg(error),true);logAudit('إسناد كابتن','order',id,did||'إلغاء');toast('تم التعيين');softRefresh()}
+async function setEta(id){const v=Number($('#eta-'+id).value||35);const {error}=await db.from('orders').update({estimated_minutes:v}).eq('id',id);if(error)return toast('خطأ: '+errMsg(error),true);toast('تم تحديث الوقت');softRefresh()}
 
 function viewDriver(){
   if(guard((session.role==='driver'&&can('can_delivery'))||isAdmin()||(perm().can_delivery&&session.role!=='customer'&&session.role!=='driver'),session.role==='driver'?'صلاحية التوصيل موقوفة لحسابك. تواصل مع الإدارة':'سجّل الدخول بحساب الكابتن لعرض الطلبات'))return;
@@ -1027,11 +1059,11 @@ function viewAdmin(){
   const searchBar=(btn)=>`<div class="row" style="margin-bottom:12px;flex-wrap:nowrap"><label class="search" style="flex:1" for="adminQ">${I('search')}<input id="adminQ" placeholder="بحث" value="${esc(ui.adminQ)}"></label>${btn||''}</div><div id="adminList"></div>`;
   const wire=fn=>{$('#adminQ').addEventListener('input',e=>{ui.adminQ=e.target.value;$('#adminList').innerHTML=fn()});$('#adminList').innerHTML=fn()};
   if(t==='overview'){
-    const act=S.orders.filter(o=>!['delivered','cancelled'].includes(o.status)).length;
+    const act=S.orders.filter(o=>!isDone(o)).length;
     const today=S.orders.filter(o=>new Date(o.created_at).toDateString()===new Date().toDateString());
-    const sales=S.orders.filter(o=>o.status==='delivered').reduce((a,o)=>a+Number(o.grand_total||0),0);
+    const sales=S.stats?S.stats.sales:S.orders.filter(o=>o.status==='delivered').reduce((a,o)=>a+totalOf(o),0);
     const st=(ic,v,l,c)=>`<div class="stat"><div class="ic" style="background:${c}22;color:${c}">${I(ic)}</div><b>${v}</b><span class="mut">${l}</span></div>`;
-    b.innerHTML=`${!S.cols.acct?`<div class="warn">لم يُشغَّل ملف setup-v12.sql بعد، لذلك ميزات الحسابات والموافقات وحقول المحل الجديدة غير مفعلة.</div>`:''}
+    b.innerHTML=`${!S.cols.acct?`<div class="warn">لم يُشغَّل ملف setup-v19.sql بعد، لذلك ميزات الحسابات والموافقات وحقول المحل الجديدة غير مفعلة.</div>`:''}
      <div class="stats">${st('store',S.rests.length,'محل','#067C8A')}${st('user',S.customers.length,'زبون','#2F5BD0')}${st('bike',S.drivers.length,'كابتن','#D17A00')}${st('box',act,'طلب نشط','#C8143F')}${st('bag',today.length,'طلبات اليوم','#8E3BB8')}${st('money',money(sales),'مبيعات مكتملة','#16803F')}</div>
      <div class="row" style="margin-bottom:10px"><h3 class="h2" style="margin:0">آخر الطلبات</h3></div>${S.orders.slice(0,6).map(o=>orderCard(o,'rest')).join('')||empty('box','لا توجد طلبات بعد')}`;
   }else if(t==='orders'){
@@ -1044,7 +1076,7 @@ function viewAdmin(){
   }else if(t==='customers'){
     b.innerHTML=searchBar(`<button class="btn pom" data-act="custForm">${I('plus','sm')}إضافة</button>`);wire(listCustomers);
   }else if(t==='accounts'){
-    if(!S.cols.acct){b.innerHTML=`<div class="warn">شغّل ملف setup-v12.sql في Supabase لتفعيل الحسابات.</div>`;return}
+    if(!S.cols.acct){b.innerHTML=`<div class="warn">شغّل ملف setup-v19.sql في Supabase لتفعيل الحسابات.</div>`;return}
     b.innerHTML=searchBar(`<button class="btn pom" data-act="acctForm">${I('plus','sm')}حساب جديد</button>`);wire(listAccounts);
   }else if(t==='perms'){
     b.innerHTML=`<div class="card"><div class="row" style="margin-bottom:6px"><div class="title">مصفوفة الصلاحيات</div><button class="btn sm" data-act="savePerms">حفظ</button></div>
@@ -1056,7 +1088,7 @@ function viewAdmin(){
       $('#adminBody').innerHTML=S.audit.map(l=>`<div class="card row" style="padding:10px 14px;margin-bottom:8px"><div><b>${esc(l.action)}</b> <span class="badge b-blue">${esc(l.entity_type)}</span><div class="mut">${esc(l.details||'')}، ${esc(l.actor_name)}</div></div><span class="mut">${fmtDate(l.created_at)}</span></div>`).join('')||empty('list','لا توجد سجلات')});
   }else if(t==='payouts'){
     b.innerHTML=skeleton();
-    db.from('restaurant_payout_report').select('*').then(({data})=>{window._payouts=data||[];if(ui.adminTab!=='payouts')return;
+    db.rpc('zab_payouts').then(({data})=>{window._payouts=data||[];if(ui.adminTab!=='payouts')return;
       $('#adminBody').innerHTML=(data||[]).map(r=>`<div class="card"><div class="row"><div class="title">${esc(r.restaurant_name)} <span class="badge b-blue">${r.current_commission_rate}%</span></div><span class="price">${money(r.net_payout_due)}</span></div>
        <div class="mut">طلبات مكتملة: ${r.delivered_orders_count}، المبيعات: ${money(r.gross_sales)}، العمولة: ${money(r.total_commission)}</div></div>`).join('')||empty('money','لا توجد مستحقات بعد')});
   }
@@ -1096,7 +1128,7 @@ function acctForm(){
   <div class="fgrid"><div><label for="acRole">نوع الحساب</label><select id="acRole" data-chg="acctRole"><option value="restaurants">مدير مطعم أو محل</option><option value="drivers">عامل توصيل</option></select></div>
    <div><label for="acTarget">المحل</label><select id="acTarget" data-chg="acctTarget">${rs.length?rs.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join(''):'<option value="">لا توجد محلات بلا حساب</option>'}</select></div>
    <div class="full" id="acInfo"></div>
-   <div><label for="acUser">اسم المستخدم *</label><input id="acUser" autocomplete="off"></div><div><label for="acPass">الرقم السري * (4 فأكثر)</label><input id="acPass" autocomplete="off"></div></div>
+   <div><label for="acUser">اسم المستخدم *</label><input id="acUser" autocomplete="off"></div><div><label for="acPass">الرقم السري * (6 فأكثر)</label><input id="acPass" autocomplete="off"></div></div>
   <button class="btn pom block" style="margin-top:14px" data-act="saveAcct">إنشاء الحساب</button>`);
   acctInfo();
 }
@@ -1112,7 +1144,7 @@ function acctRoleChange(){
 const userTaken=(u,exceptId)=>[...S.rests,...S.drivers].some(x=>x.username===u&&String(x.id)!==String(exceptId));
 async function saveAcct(btn){
   const kind=$('#acRole').value,id=$('#acTarget').value,u=$('#acUser').value.trim(),p=$('#acPass').value.trim();
-  if(!id)return toast('اختر من القائمة. أضف المحل أو الكابتن أولاً.',true);if(!u||p.length<4)return toast('اكتب اسم المستخدم ورقماً سرياً من 4 خانات',true);
+  if(!id)return toast('اختر من القائمة. أضف المحل أو الكابتن أولاً.',true);if(!u||p.length<6)return toast('اكتب اسم المستخدم ورقماً سرياً من 6 خانات',true);
   if(u==='admin'||userTaken(u,id))return toast('اسم المستخدم مستخدم، اختر آخر',true);
   btn.disabled=true;const patch={username:u,passcode:p,account_status:'active'};if(kind==='drivers')patch.is_available=true;
   const {error}=await db.from(kind).update(patch).eq('id',id);if(error){btn.disabled=false;return toast('تعذر الإنشاء: '+errMsg(error),true)}
@@ -1120,16 +1152,16 @@ async function saveAcct(btn){
 }
 async function acctSet(kind,id,st){
   const patch={account_status:st};if(kind==='drivers'&&st==='active')patch.is_available=true;
-  const {error}=await db.from(kind).update(patch).eq('id',id);if(error)return toast('خطأ: '+error.message,true);
+  const {error}=await db.from(kind).update(patch).eq('id',id);if(error)return toast('خطأ: '+errMsg(error),true);
   logAudit(st==='active'?'تفعيل حساب':'إيقاف حساب',kind,id,'');toast(st==='active'?'تم تفعيل الحساب':'تم إيقاف الحساب');loadAll();
 }
 function acctPass(kind,id){openSheet(`<h3 class="h2">${I('key')}كلمة سر جديدة</h3><label for="npw">الرقم السري الجديد</label><input id="npw" autocomplete="off"><button class="btn pom block" style="margin-top:14px" data-act="saveAcctPass" data-k="${kind}" data-id="${id}">حفظ</button>`)}
-async function saveAcctPass(kind,id){const p=$('#npw').value.trim();if(p.length<4)return toast('4 خانات على الأقل',true);
-  const {error}=await db.from(kind).update({passcode:p}).eq('id',id);if(error)return toast('خطأ: '+error.message,true);logAudit('تغيير كلمة سر',kind,id,'');closeSheet();toast('تم تغيير كلمة السر')}
+async function saveAcctPass(kind,id){const p=$('#npw').value.trim();if(p.length<6)return toast('6 خانات على الأقل',true);
+  const {error}=await db.from(kind).update({passcode:p}).eq('id',id);if(error)return toast('خطأ: '+errMsg(error),true);logAudit('تغيير كلمة سر',kind,id,'');closeSheet();toast('تم تغيير كلمة السر')}
 async function acctDel(kind,id){
   const x=(kind==='restaurants'?S.rests:S.drivers).find(r=>String(r.id)===String(id));
   if(!await askConfirm('حذف الحساب',`سيُحذف حساب "${x?.name}" فقط، ويبقى ${kind==='restaurants'?'المحل':'الكابتن'} كما هو.`,'حذف الحساب'))return;closeSheet();
-  const {error}=await db.from(kind).update({username:null,passcode:null,account_status:'active'}).eq('id',id);if(error)return toast('خطأ: '+error.message,true);
+  const {error}=await db.from(kind).update({username:null,passcode:null,account_status:'active'}).eq('id',id);if(error)return toast('خطأ: '+errMsg(error),true);
   logAudit('حذف حساب',kind,id,x?.name);toast('تم حذف الحساب');loadAll();
 }
 
@@ -1169,7 +1201,7 @@ async function saveRest(btn){
 async function delRest(id){const r=S.rests.find(x=>x.id===id),n=S.orders.filter(o=>o.restaurant_id===id).length;
   if(!await askConfirm('حذف محل',`سيُحذف "${r?.name}" مع قائمته${n?` و${n} طلب مرتبط به`:''}. لا يمكن التراجع.`,'حذف نهائي'))return;closeSheet();
   const {error}=await db.from('restaurants').delete().eq('id',id);
-  if(error)return toast('تعذر الحذف: '+error.message+(/foreign|violates|constraint/i.test(error.message)?' — شغّل setup-v12.sql ليحذف المحل مع بياناته.':''),true);
+  if(error)return toast('تعذر الحذف: '+errMsg(error)+(/foreign|violates|constraint/i.test(error.message)?' — شغّل setup-v19.sql ليحذف المحل مع بياناته.':''),true);
   logAudit('حذف محل','restaurant',id,r?.name);delete menuCache[id];toast('تم حذف المحل');loadAll()}
 function drvForm(id){const d=id?S.drivers.find(x=>x.id===id):{};
   const f=[{k:'name',l:'الاسم الكامل *',full:1},{k:'phone',l:'الهاتف *'},{k:'vehicle_type',l:'المركبة',d:'دراجة'}];
@@ -1182,16 +1214,16 @@ async function saveDrv(btn){
   const res=id?await db.from('drivers').update(p).eq('id',id):await db.from('drivers').insert(p);if(res.error)return toast('فشل الحفظ: '+errMsg(res.error),true);
   logAudit(id?'تعديل كابتن':'إضافة كابتن','driver',id,p.name);closeSheet();toast('تم الحفظ');loadAll()}
 async function delDrv(id){const d=S.drivers.find(x=>x.id===id);if(!await askConfirm('حذف كابتن',`سيُحذف "${d?.name}". تبقى طلباته السابقة دون كابتن.`,'حذف'))return;closeSheet();
-  const {error}=await db.from('drivers').delete().eq('id',id);if(error)return toast('تعذر الحذف: '+error.message+' — شغّل setup-v12.sql',true);logAudit('حذف كابتن','driver',id,d?.name);toast('تم الحذف');loadAll()}
+  const {error}=await db.from('drivers').delete().eq('id',id);if(error)return toast('تعذر الحذف: '+errMsg(error)+' — شغّل setup-v19.sql',true);logAudit('حذف كابتن','driver',id,d?.name);toast('تم الحذف');loadAll()}
 function custForm(id){const c=id?S.customers.find(x=>x.id===id):{};formSheet(id?'تعديل زبون':'إضافة زبون',[{k:'name',l:'الاسم *'},{k:'phone',l:'الهاتف *'},{k:'address',l:'العنوان * (5 أحرف على الأقل)',full:1},{k:'passcode',l:'رقم سري للحساب (اختياري، فارغ = بدون تغيير)',full:1}],{...c,passcode:''},'saveCust',id)}
-async function saveCust(btn){const id=btn.dataset.id,p={name:gv('name'),phone:normPhone(gv('phone')),address:gv('address')};if(gv('passcode')){if(gv('passcode').length<4)return toast('الرقم السري 4 خانات على الأقل',true);p.passcode=gv('passcode')}
+async function saveCust(btn){const id=btn.dataset.id,p={name:gv('name'),phone:normPhone(gv('phone')),address:gv('address')};if(gv('passcode')){if(gv('passcode').length<6)return toast('الرقم السري 6 خانات على الأقل',true);p.passcode=gv('passcode')}
   if(!p.name||!p.phone)return toast('الاسم والهاتف مطلوبان',true);
   if(!validPhone(p.phone))return toast('رقم الهاتف يجب أن يبدأ بـ 077 أو 078 ويتكون من 11 رقماً',true);
   if(!validAddr(p.address))return toast('العنوان لا يقل عن 5 أحرف',true);
   const res=id?await db.from('customers').update(p).eq('id',id):await db.from('customers').insert(p);if(res.error)return toast('فشل الحفظ: '+errMsg(res.error),true);logAudit(id?'تعديل زبون':'إضافة زبون','customer',id,p.name);closeSheet();toast('تم الحفظ');loadAll()}
-async function delCust(id){const c=S.customers.find(x=>x.id===id);if(!await askConfirm('حذف زبون',`سيُحذف "${c?.name}".`,'حذف'))return;closeSheet();const {error}=await db.from('customers').delete().eq('id',id);if(error)return toast('تعذر الحذف: '+error.message,true);logAudit('حذف زبون','customer',id,c?.name);toast('تم الحذف');loadAll()}
+async function delCust(id){const c=S.customers.find(x=>x.id===id);if(!await askConfirm('حذف زبون',`سيُحذف "${c?.name}".`,'حذف'))return;closeSheet();const {error}=await db.from('customers').delete().eq('id',id);if(error)return toast('تعذر الحذف: '+errMsg(error),true);logAudit('حذف زبون','customer',id,c?.name);toast('تم الحذف');loadAll()}
 async function savePerms(){const {error}=await db.from('role_permissions').upsert(S.perms.map(p=>({...p,updated_at:new Date().toISOString()})),{onConflict:'role_key'});
-  if(error)return toast('تعذر الحفظ: '+error.message+(/can_|column/.test(error.message)?' — شغّل ملف setup-v15.sql في Supabase أولاً':''),true);logAudit('تحديث الصلاحيات','role_permissions','all','');toast('تم حفظ الصلاحيات');renderNav()}
+  if(error)return toast('تعذر الحفظ: '+errMsg(error)+(/can_|column/.test(error.message)?' — شغّل ملف setup-v19.sql في Supabase أولاً':''),true);logAudit('تحديث الصلاحيات','role_permissions','all','');toast('تم حفظ الصلاحيات');renderNav()}
 function exportCsv(){
   const rows=[['رقم','التاريخ','المحل','الزبون','الهاتف','العنوان','الحالة','الإجمالي']].concat(S.orders.map(o=>[shortId(o.id),fmtDate(o.created_at),o.restaurants?.name||'',o.customer_name,o.customer_phone,o.customer_address,STATUS[o.status]||o.status,totalOf(o)]));
   const csv='\ufeff'+rows.map(r=>r.map(c=>`"${String(c??'').replace(/"/g,'""')}"`).join(',')).join('\n');
@@ -1239,18 +1271,18 @@ async function saveOffer(id){
   if($('#ofPrice').value===''||!(price>=0)||price>=base)return toast('سعر العرض يجب أن يكون أقل من السعر السابق ('+money(base)+')',true);
   if(isNaN(end)||end<=new Date())return toast('اختر وقت انتهاء في المستقبل',true);
   const {error}=await db.from('menu_items').update({price,old_price:base,offer_ends_at:end.toISOString()}).eq('id',id);
-  if(error)return toast('تعذر الحفظ: '+error.message+(/old_price|offer_ends_at/.test(error.message)?' — شغّل setup-v13.sql':''),true);
+  if(error)return toast('تعذر الحفظ: '+errMsg(error)+(/old_price|offer_ends_at/.test(error.message)?' — شغّل setup-v19.sql':''),true);
   logAudit('عرض على صنف','menu_item',id,base+' ← '+price);delete menuCache[activeRestId()];closeSheet();toast('تم نشر العرض');loadAllItems();render();
 }
 async function endOffer(id){
   const it=(window._menu||[]).find(x=>x.id===id);if(!it)return;
-  const {error}=await db.from('menu_items').update({price:Number(it.old_price),old_price:null,offer_ends_at:null}).eq('id',id);if(error)return toast('خطأ: '+error.message,true);
+  const {error}=await db.from('menu_items').update({price:Number(it.old_price),old_price:null,offer_ends_at:null}).eq('id',id);if(error)return toast('خطأ: '+errMsg(error),true);
   logAudit('إنهاء عرض','menu_item',id,it.title);delete menuCache[activeRestId()];closeSheet();toast('تم إنهاء العرض');loadAllItems();render();
 }
 async function dupItem(id){
   const it=(window._menu||[]).find(x=>x.id===id);if(!it)return;
   const row={restaurant_id:it.restaurant_id,title:it.title+' (نسخة)',category:it.category,description:it.description,price:offerActive(it)?it.old_price:it.price,is_available:it.is_available,image_url:it.image_url};
-  const {error}=await db.from('menu_items').insert(row);if(error)return toast('تعذر النسخ: '+error.message,true);delete menuCache[activeRestId()];toast('تم نسخ الصنف');render();
+  const {error}=await db.from('menu_items').insert(row);if(error)return toast('تعذر النسخ: '+errMsg(error),true);delete menuCache[activeRestId()];toast('تم نسخ الصنف');render();
 }
 
 /* ===== التنبيهات والجرس ===== */
@@ -1292,7 +1324,7 @@ function bellGo(k){closeSheet();if(k==='order'){ui.panelTab='orders';ui.orderFil
 async function setAvail(on){
   const id=session.userId;S.meDriver={...(S.meDriver||{id}),is_available:on};render();
   const {error}=await db.from('drivers').update({is_available:on}).eq('id',id);
-  if(error){S.meDriver.is_available=!on;render();return toast('تعذر تغيير الحالة: '+error.message,true)}
+  if(error){S.meDriver.is_available=!on;render();return toast('تعذر تغيير الحالة: '+errMsg(error),true)}
   logAudit('تغيير توفر كابتن','driver',id,on?'متاح':'مشغول');toast(on?'أنت متاح الآن':'أنت مشغول الآن');
 }
 function assignOpen(id){ui.asgOrder=id;ui.asgQ='';
@@ -1308,7 +1340,7 @@ function drawAsgList(){
 async function assignTo(id,did){closeSheet();await assignDriver(id,did)}
 function printOrder(id){
   const o=S.orders.find(x=>x.id===id);if(!o)return;const w=window.open('','_blank','width=380,height=640');if(!w)return toast('اسمح بالنوافذ المنبثقة للطباعة',true);
-  const rows=itemsOf(o).map(x=>`<tr><td>${x.quantity}×</td><td>${esc(x.menu_items?.title||'')}</td><td>${money(x.quantity*Number(x.menu_items?.price||0))}</td></tr>`).join('');
+  const rows=itemsOf(o).map(x=>`<tr><td>${x.quantity}×</td><td>${esc(itTitle(x))}</td><td>${money(x.quantity*Number(x.unit_price||0))}</td></tr>`).join('');
   w.document.write(`<html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>طلب #${shortId(o.id)}</title><style>body{font-family:Tahoma,Arial,sans-serif;width:290px;margin:8px auto;font-size:14px}h2{margin:4px 0;text-align:center}td{padding:2px 4px}table{width:100%}hr{border:0;border-top:1px dashed #000}</style></head><body><h2>${esc(o.restaurants?.name||'')}</h2><div style="text-align:center">طلب #${shortId(o.id)} - ${fmtDate(o.created_at)}<br><b>${isPickup(o)?'استلام من المحل':'توصيل'}</b></div><hr><table>${rows}</table><hr>أجرة التوصيل: ${money(o.delivery_fee)}<br><b>الإجمالي: ${money(totalOf(o))}</b><hr>${esc(o.customer_name||'')}<br>${esc(o.customer_phone||'')}<br>${esc(o.customer_address||'')}${o.notes?'<br>ملاحظة: '+esc(o.notes):''}<script>setTimeout(function(){print()},300)<\/script></body></html>`);w.document.close();
 }
 
@@ -1330,17 +1362,17 @@ const rpcMissing=e=>/function|PGRST202/i.test((e.message||'')+(e.code||''));
 async function saveAdminProfile(){
   const cur=$('#ap_cur').value;if(!cur)return toast('اكتب الرقم السري الحالي للتأكيد',true);
   const {data,error}=await db.rpc('admin_update_profile',{p_user:session.userId,p_pass:cur,p_new_user:$('#ap_user').value.trim(),p_new_name:$('#ap_name').value.trim(),p_new_pass:$('#ap_new').value});
-  if(error)return toast(rpcMissing(error)?'شغّل ملف setup-v13.sql أولاً':errMsg(error),true);
+  if(error)return toast(rpcMissing(error)?'شغّل ملف setup-v19.sql أولاً':errMsg(error),true);
   session.userId=data.id;session.name=data.name;save('zab_session',session,true);logAudit('تعديل حساب الإدارة','admin',data.id,'');toast('تم حفظ التعديلات');viewMe();renderNav();
 }
 function openAdmins(){openSheet(`<div class="row" style="margin-bottom:10px"><h3 class="h2" style="margin:0">${I('users')}إدارة المدراء</h3><button class="btn g sm" data-act="closeSheet" aria-label="إغلاق">${I('x','sm')}</button></div>
   <label for="apw">اكتب رقمك السري للمتابعة</label><input id="apw" type="password" autocomplete="current-password"><button class="btn block" style="margin-top:12px" data-act="admOpen">متابعة</button>`)}
 async function loadAdmins(pw){
   const {data,error}=await db.rpc('admin_list',{p_user:session.userId,p_pass:pw});
-  if(error)return toast(rpcMissing(error)?'شغّل ملف setup-v13.sql أولاً':errMsg(error),true);
+  if(error)return toast(rpcMissing(error)?'شغّل ملف setup-v19.sql أولاً':errMsg(error),true);
   openSheet(`<div class="row" style="margin-bottom:10px"><h3 class="h2" style="margin:0">${I('users')}المدراء</h3><button class="btn g sm" data-act="closeSheet" aria-label="إغلاق">${I('x','sm')}</button></div>
   ${data.map(a=>`<div class="drv"><div><div class="title">${esc(a.name||a.username)}${a.username===session.userId?' <span class="badge b-blue">أنت</span>':''}</div><div class="mut">${esc(a.username)}</div></div>${a.username===session.userId?'':`<button class="btn d sm" data-act="admRemove" data-u="${esc(a.username)}">حذف</button>`}</div>`).join('')}
-  <h3 class="h2" style="margin:14px 0 8px">إضافة مدير</h3><div class="fgrid"><div><label for="nm_name">الاسم</label><input id="nm_name"></div><div><label for="nm_user">اسم المستخدم *</label><input id="nm_user" autocomplete="off"></div><div class="full"><label for="nm_pass">الرقم السري * (4 فأكثر)</label><input id="nm_pass" autocomplete="off"></div></div>
+  <h3 class="h2" style="margin:14px 0 8px">إضافة مدير</h3><div class="fgrid"><div><label for="nm_name">الاسم</label><input id="nm_name"></div><div><label for="nm_user">اسم المستخدم *</label><input id="nm_user" autocomplete="off"></div><div class="full"><label for="nm_pass">الرقم السري * (8 فأكثر)</label><input id="nm_pass" autocomplete="off"></div></div>
   <button class="btn pom block" style="margin-top:12px" data-act="admAdd">إضافة</button>`);
   window._apw=pw;
 }
@@ -1378,7 +1410,7 @@ function setMode(m){cart.mode=m;save('zab_cart',cart);openCart()}
 const normD=v=>String(v||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g,'');
 function orderMatches(o,q){
   const nz=v=>norm(v).replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');q=nz(q);if(!q)return true;const dq=normD(q);
-  const hay=[o.customer_name,o.restaurants?.name,shortId(o.id),STATUS[o.status],isPickup(o)?'استلام':'توصيل',o.customer_address,o.notes,...itemsOf(o).map(x=>x.menu_items?.title)];
+  const hay=[o.customer_name,o.restaurants?.name,shortId(o.id),STATUS[o.status],isPickup(o)?'استلام':'توصيل',o.customer_address,o.notes,...itemsOf(o).map(itTitle)];
   if(hay.some(x=>nz(x).includes(q)))return true;
   return dq.length>=3&&normD(o.customer_phone).includes(dq);
 }
@@ -1417,12 +1449,12 @@ async function savePay(id){
   const arr=[];for(let i=0;i<3;i++){const t=$('#pt'+i).value,n=$('#pn'+i).value.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim(),h=$('#ph'+i).value.trim();
     if(!t&&!n)continue;if(!t||n.replace(/\D/g,'').length<6)return toast('الطريقة '+(i+1)+': اختر النوع واكتب رقماً صحيحاً (6 أرقام على الأقل)',true);arr.push({t,n,h})}
   const {error}=await db.from('restaurants').update({pay_methods:arr}).eq('id',id);
-  if(error)return toast('تعذر الحفظ: '+error.message+(/pay_methods|column/.test(error.message)?' — شغّل setup-v18.sql في Supabase':''),true);
+  if(error)return toast('تعذر الحفظ: '+errMsg(error)+(/pay_methods|column/.test(error.message)?' — شغّل setup-v19.sql في Supabase':''),true);
   const r=S.rests.find(x=>x.id===id);if(r)r.pay_methods=arr;logAudit('تعديل طرق الدفع','restaurant',id,arr.map(m=>m.t).join('، '));closeSheet();toast('تم حفظ طرق الدفع');render();
 }
 function setPay(i){cart.pay=i;save('zab_cart',cart);openCart()}
 async function payConfirm(id,st){
-  const {error}=await db.from('orders').update({payment_status:st}).eq('id',id);if(error)return toast('خطأ: '+error.message,true);
+  const {error}=await db.from('orders').update({payment_status:st}).eq('id',id);if(error)return toast('خطأ: '+errMsg(error),true);
   const o=S.orders.find(x=>x.id===id);if(o)o.payment_status=st;logAudit(st==='confirmed'?'تأكيد الدفع':'رفض الدفع','order',id,'');toast(st==='confirmed'?'تم تأكيد وصول المبلغ':'تم رفض الدفع');render();
 }
 function copyText(t){try{navigator.clipboard.writeText(t).then(()=>toast('تم النسخ'),()=>toast(t))}catch{toast(t)}}
@@ -1434,15 +1466,15 @@ async function delOrder(id){
   if(!isAdmin()&&!isDone(o))return toast('يمكن حذف الطلبات المنتهية فقط',true);
   if(!await askConfirm('حذف الطلب',`سيُحذف الطلب #${shortId(id)} نهائياً مع أصنافه، ويؤثر على تقارير المستحقات. صدّر البيانات أولاً إن احتجتها.`,'حذف'))return;
   closeSheet();const {error}=await db.from('orders').delete().eq('id',id);
-  if(error)return toast('تعذر الحذف: '+error.message,true);
+  if(error)return toast('تعذر الحذف: '+errMsg(error),true);
   S.orders=S.orders.filter(x=>x.id!==id);logAudit('حذف طلب','order',id,o.restaurants?.name||'');toast('تم حذف الطلب');render();
 }
 async function clearDone(scope){
   const L=S.orders.filter(o=>isDone(o)&&(scope==='all'?isAdmin():o.restaurant_id===activeRestId()));
   if(!L.length)return toast('لا توجد طلبات منتهية');
   if(!await askConfirm('حذف كل الطلبات المنتهية',`سيُحذف ${L.length} طلب منتهٍ (مسلّم أو ملغي) نهائياً، ويؤثر على تقارير المستحقات. صدّر البيانات أولاً إن احتجتها.`,'حذف الكل'))return;
-  closeSheet();const ids=L.map(o=>o.id);const {error}=await db.from('orders').delete().in('id',ids);
-  if(error)return toast('تعذر الحذف: '+error.message,true);
+  closeSheet();const ids=L.map(o=>o.id);let error=null;for(let i=0;i<ids.length&&!error;i+=100)({error}=await db.from('orders').delete().in('id',ids.slice(i,i+100)));
+  if(error)return toast('تعذر الحذف: '+errMsg(error),true);
   S.orders=S.orders.filter(o=>!ids.includes(o.id));logAudit('حذف الطلبات المنتهية','order','bulk',ids.length+' طلب');toast('تم حذف '+ids.length+' طلب');render();
 }
 function hideMyOrder(id){
@@ -1451,14 +1483,15 @@ function hideMyOrder(id){
 
 /* ===== التصدير: PDF و Word و Excel ===== */
 const stLbl=o=>STATUS[o.status]||o.status;
-const ordRows=L=>L.map(o=>[shortId(o.id),fmtDate(o.created_at),o.restaurants?.name||'',o.customer_name||'',o.customer_phone||'',o.customer_address||'',itemsOf(o).map(x=>x.quantity+'× '+(x.menu_items?.title||'')).join('، '),stLbl(o),o.drivers?.name||'',Number(o.delivery_fee||0),Number(totalOf(o)),isPickup(o)?'استلام من المحل':'توصيل',(o.payment_method&&o.payment_method!=='cash')?o.payment_method:'نقداً',({claimed:'بانتظار التأكيد',confirmed:'مؤكد',rejected:'مرفوض'})[o.payment_status]||'',o.payment_ref||'']);
+const ordRows=L=>L.map(o=>[shortId(o.id),fmtDate(o.created_at),o.restaurants?.name||'',o.customer_name||'',o.customer_phone||'',o.customer_address||'',itemsOf(o).map(x=>x.quantity+'× '+itTitle(x)).join('، '),stLbl(o),o.drivers?.name||'',Number(o.delivery_fee||0),Number(totalOf(o)),isPickup(o)?'استلام من المحل':'توصيل',(o.payment_method&&o.payment_method!=='cash')?o.payment_method:'نقداً',({claimed:'بانتظار التأكيد',confirmed:'مؤكد',rejected:'مرفوض'})[o.payment_status]||'',o.payment_ref||'']);
 const ORD_H=['الرقم','التاريخ','المحل','الزبون','الهاتف','العنوان','الأصناف','الحالة','الكابتن','أجرة التوصيل','الإجمالي','النوع','الدفع','حالة الدفع','رقم العملية'];
+const expOrders=()=>window._expOrders||S.orders;
 function datasetFor(key){
   const D=(title,headers,rows,sum=[])=>({title,headers,rows,sum});
   switch(key){
-    case 'ord-panel':{const rid=activeRestId(),r=S.rests.find(x=>x.id===rid);return D('طلبات '+(r?.name||'المحل'),ORD_H,ordRows(S.orders.filter(o=>o.restaurant_id===rid)),[9,10])}
-    case 'ord-all':return D('كل الطلبات',ORD_H,ordRows(S.orders),[9,10]);
-    case 'ord-driver':return D('طلباتي',ORD_H,ordRows(S.orders.filter(o=>o.driver_id===session.userId)),[9,10]);
+    case 'ord-panel':{const rid=activeRestId(),r=S.rests.find(x=>x.id===rid);return D('طلبات '+(r?.name||'المحل'),ORD_H,ordRows(expOrders().filter(o=>o.restaurant_id===rid)),[9,10])}
+    case 'ord-all':return D('كل الطلبات',ORD_H,ordRows(expOrders()),[9,10]);
+    case 'ord-driver':return D('طلباتي',ORD_H,ordRows(expOrders().filter(o=>o.driver_id===session.userId)),[9,10]);
     case 'ord-cust':return D('طلباتي',ORD_H,ordRows(S.myOrders),[9,10]);
     case 'menu':return D('قائمة المنتجات',['الصنف','التصنيف','الوصف','السعر','السعر السابق','ينتهي العرض','متاح'],(window._menu||[]).map(i=>[i.title,i.category||'',i.description||'',Number(i.price),i.old_price!=null?Number(i.old_price):'',i.offer_ends_at?fmtDate(i.offer_ends_at):'',i.is_available?'نعم':'لا']));
     case 'rests':return D('المحلات',['الاسم','النوع','الهاتف','العنوان','أجرة التوصيل','العمولة %','الحالة','المسؤول','اسم المستخدم'],S.rests.map(r=>[r.name,r.shop_type||'مطعم',r.phone||'',r.address||'',Number(feeOf(r)),Number(r.commission_rate??0),r.is_open?'مفتوح':'مغلق',r.owner_name||'',r.username||'']));
@@ -1471,7 +1504,9 @@ function datasetFor(key){
   return D('بيانات',[],[]);
 }
 const exportBtn=(key,label='تصدير')=>`<button class="btn g sm" data-act="exportOpen" data-k="${key}">${I('download','sm')}${label}</button>`;
-function exportOpen(key){
+async function exportOpen(key){
+  window._expOrders=null;
+  if(['ord-panel','ord-all','ord-driver'].includes(key)){toast('جارٍ تجهيز كل الطلبات...');try{window._expOrders=await fetchAllOrders()}catch(e){return toast('تعذر تجهيز الطلبات: '+errMsg(e),true)}$('#toast').style.display='none'}
   const d=datasetFor(key);
   openSheet(`<div class="row" style="margin-bottom:6px"><h3 class="h2" style="margin:0">${I('download')}تصدير: ${esc(d.title)}</h3><button class="btn g sm" data-act="closeSheet" aria-label="إغلاق">${I('x','sm')}</button></div>
   <p class="mut" style="margin:0">${d.rows.length} سجل. اختر الصيغة المناسبة:</p>
@@ -1528,7 +1563,7 @@ const ACT={
   manageRest:d=>{ui.adminRest=d.id;ui.panelTab='menu';ui.cat='all';location.hash='#/panel';render()},
   cartInc:d=>cartChange(d.r,d.id,1),cartDec:d=>cartChange(d.r,d.id,-1),
   submitOrder:(d,b)=>submitOrder(b),doTrack,trRest:d=>{ui.trRest=d.k;drawTrack()},
-  status:d=>setStatus(d.id,d.s),claim:d=>claimOrder(d.id),eta:d=>setEta(d.id),
+  status:d=>setStatus(d.id,d.s),eta:d=>setEta(d.id),
   panelTab:d=>{ui.panelTab=d.k;ui.cat='all';render()},ordFilter:d=>{ui.orderFilter=d.k;render()},
   toggleOpen:d=>toggleOpen(d.id),menuForm:d=>menuForm(d.id),saveMenu:(d,b)=>saveMenu(b),delMenu:d=>delMenu(d.id),toggleAvail:d=>toggleAvail(d.id),saveFee:d=>saveFee(d.id),
   adminTab:d=>{ui.adminTab=d.k;ui.adminQ='';render()},
@@ -1587,9 +1622,8 @@ document.addEventListener('input',e=>{const el=e.target.closest('[data-inp]');if
 
 /* ============ التحديث اللحظي ============ */
 const refresh=debounce(()=>softRefresh(),700);
-db.channel('zab-v13')
- .on('postgres_changes',{event:'*',schema:'public',table:'orders'},()=>refresh())
- .on('postgres_changes',{event:'*',schema:'public',table:'drivers'},()=>refresh())
+db.channel('zab-v19')
+ .on('postgres_changes',{event:'*',schema:'public',table:'zab_pulse'},()=>refresh())
  .on('postgres_changes',{event:'*',schema:'public',table:'menu_items'},debounce(async()=>{Object.keys(menuCache).forEach(k=>delete menuCache[k]);await loadAllItems();const pg=location.hash.split('/')[1]||'home';if(pg==='home'&&!$('#sheetBg').classList.contains('open'))drawRests()},1200))
  .on('postgres_changes',{event:'*',schema:'public',table:'restaurants'},debounce(async()=>{try{await loadRests();if(!checkSession())return;const pg=location.hash.split('/')[1]||'home';if(pg==='home'&&!$('#sheetBg').classList.contains('open'))drawRests();renderNav()}catch{}},800))
  .subscribe(s=>{setConn(s==='SUBSCRIBED')});
